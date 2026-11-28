@@ -395,14 +395,33 @@ body:not(.shop) .shoponly{display:none!important}
   body.v-cats .mcats{display:block}
   /* ค้นหา + แผนผัง merged: map on top (--split), the search list underneath; footer strip not used on phones */
   body.v-cats #graph,body.v-cats .tools,body.v-cats .info,body.v-cats .conv,body.v-cats .empty,footer{display:none!important}
-  main{--split:40%}
+  main{--split:var(--usplit,40%)}
+  /* drag handle on top of the list: slide up/down to resize map vs list */
+  .mgrip{flex:0 0 auto;height:22px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:ns-resize;margin-bottom:-6px}
+  .mgrip span{width:44px;height:5px;border-radius:3px;background:var(--line);transition:background .15s,width .15s}
+  .mgrip.drag span{background:var(--muted);width:56px}
+  body.qmode .mgrip,body.noq .mgrip{display:none}
+  body.mapsmall .info{display:none!important}
+  body.splitting #graph,body.splitting .mlist{transition:none}
   #graph{height:var(--split)}
   .mlist{position:absolute;inset:var(--split) 0 0 0;flex-direction:column;background:var(--bg);z-index:2;border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(20,35,40,.08)}
   .tools{top:auto!important;bottom:calc(100% - var(--split) + 8px)!important;left:10px;align-items:flex-end}
   .tools button{height:auto}
   #start{display:none!important}
   .tools button{padding:5px 10px;font-size:12.5px}
-  .conv{bottom:calc(100% - var(--split) + 44px);left:10px;right:10px;width:auto;z-index:6}
+  .conv{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:82dvh;overflow:auto;z-index:40;
+    border:0;border-top:4px solid var(--brand-2);border-radius:16px 16px 0 0;padding:6px 16px calc(16px + env(safe-area-inset-bottom));
+    box-shadow:0 0 0 100vmax rgba(20,30,35,.35);animation:cvup .2s ease-out}
+  .conv::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 4px}
+  @keyframes cvup{from{transform:translateY(40%);opacity:.4}}
+  .conv .chd button{width:34px;height:34px}
+  .cvrow input,.cvrow select,.cvto select{padding:10px;font-size:16px}
+  .cvswap{width:46px;height:46px}
+  .cvres .big{font-size:28px}
+  .cvpre{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+  .cvpre::-webkit-scrollbar{display:none}
+  .cvpre button{flex:0 0 auto;padding:6px 12px;font-size:13.5px}
+  .cvall{grid-template-columns:1fr auto 1fr auto;gap:5px 10px;font-size:13.5px;background:var(--bg);border-radius:10px;padding:10px 12px}
   .empty{bottom:calc(100% - var(--split))}
   .info{top:8px!important;bottom:auto!important;max-height:calc(var(--split) - 56px)!important;z-index:4}
   .bnav{grid-template-columns:repeat(3,minmax(0,1fr))!important}
@@ -524,6 +543,7 @@ body:not(.shop) .shoponly{display:none!important}
 
 <main>
   <section class="mlist" id="mlist" aria-label="รายการสินค้า">
+    <div class="mgrip" id="mgrip" role="separator" aria-orientation="horizontal" aria-label="ลากเพื่อปรับขนาดแผนผัง"><span></span></div>
     <div class="mtop" id="mtop" hidden>
       <div class="mtabs" role="tablist"><select class="mgsel" id="mgsel" aria-label="เลือกหมวดหมู่"></select><button class="tab" role="tab" id="m-res" aria-selected="true">ผลการค้นหา<span class="n" id="mn-res">0</span></button><button class="tab buyt" role="tab" id="m-buy" aria-selected="false">ซื้อคู่กัน<span class="n" id="mn-buy">0</span></button></div>
       <div class="mchips" id="mchips"></div>
@@ -546,7 +566,7 @@ body:not(.shop) .shoponly{display:none!important}
     <div class="cvto"><button class="cvswap" id="cvswap" aria-label="สลับหน่วย">⇅</button><select id="cv-to" aria-label="เป็นหน่วย"></select></div>
     <div class="cvres" aria-live="polite"><div class="big" id="cv-out">–</div><div class="alt" id="cv-alt"></div></div>
     <div class="cvpre" id="cvpre">
-      <button data-p="cm,in">ซม. → นิ้ว</button><button data-p="in,cm">นิ้ว → ซม.</button><button data-p="m,cm">เมตร → ซม.</button><button data-p="cm,m">ซม. → เมตร</button><button data-p="ft,m">ฟุต → เมตร</button><button data-p="hun,mm">หุน → มม.</button>
+      <button data-p="cm,in">ซม. → นิ้ว</button><button data-p="in,cm">นิ้ว → ซม.</button><button data-p="m,cm">เมตร → ซม.</button><button data-p="cm,m">ซม. → เมตร</button><button data-p="ft,m">ฟุต → เมตร</button><button data-p="sok,cm">ศอก → ซม.</button><button data-p="m,sok">เมตร → ศอก</button><button data-p="hun,mm">หุน → มม.</button>
     </div>
     <div class="cvall" id="cv-all"></div>
   </aside>
@@ -1580,7 +1600,7 @@ setTimeout(flushSales,3000);
 window.__salesPDF=makeSalesPDF;
 
 /* ---------- unit converter (length) ---------- */
-const UNITS=[['mm','มิลลิเมตร (มม.)','มม.',1],['cm','เซนติเมตร (ซม.)','ซม.',10],['m','เมตร (ม.)','ม.',1000],['in','นิ้ว','นิ้ว',25.4],['hun','หุน (1/8 นิ้ว)','หุน',3.175],['ft','ฟุต','ฟุต',304.8],['wa','วา (2 ม.)','วา',2000]];
+const UNITS=[['mm','มิลลิเมตร (มม.)','มม.',1],['cm','เซนติเมตร (ซม.)','ซม.',10],['m','เมตร (ม.)','ม.',1000],['in','นิ้ว','นิ้ว',25.4],['hun','หุน (1/8 นิ้ว)','หุน',3.175],['ft','ฟุต','ฟุต',304.8],['sok','ศอก (50 ซม.)','ศอก',500],['wa','วา (2 ม.)','วา',2000]];
 const U=Object.fromEntries(UNITS.map(u=>[u[0],u]));
 ['#cv-from','#cv-to'].forEach(sel=>$(sel).innerHTML=UNITS.map(u=>`<option value="${u[0]}">${u[1]}</option>`).join(''));
 let CV={v:'100',f:'cm',t:'in'}; try{Object.assign(CV,JSON.parse(localStorage.getItem('conv-v1')||'{}'))}catch(e){}
@@ -1602,11 +1622,14 @@ function convert(){
   if(t==='in'&&Math.abs(inch*8-Math.round(inch*8))>1e-9) alt+=` · ประมาณ ${inchFrac(inch)} นิ้ว`;
   if(t==='ft'){ const ft=Math.floor(inch/12+1e-9), ri=inch-ft*12; alt+=` · = ${ft} ฟุต ${inchFrac(ri)} นิ้ว`; }
   $('#cv-alt').textContent=alt;
-  $('#cv-all').innerHTML=UNITS.filter(u=>u[0]!==f).map(u=>`<span>${u[1]}</span><span>${nf(mm/u[3])}</span>`).join('');
+  $('#cv-all').innerHTML=UNITS.filter(u=>u[0]!==f).map(u=>`<span>${isPhone()?u[2]:u[1]}</span><span>${nf(mm/u[3])}</span>`).join('');
 }
 function toggleConv(on){ $('#conv').hidden=!on; $('#convbtn').setAttribute('aria-expanded',String(on)); if(on) lOpen('conv'); else lClose('conv'); if(on){ convert(); $('#cv-v').focus(); $('#cv-v').select(); } }
 $('#convbtn').onclick=()=>toggleConv($('#conv').hidden);
 $('#cvclose').onclick=()=>toggleConv(false);
+/* phones: the converter is a bottom sheet; tapping the dimmed area above it closes it */
+document.addEventListener('click',e=>{ const c=$('#conv');
+  if(!c.hidden&&isPhone()&&!c.contains(e.target)&&!e.target.closest('#convbtn')){ e.stopPropagation(); e.preventDefault(); toggleConv(false); } },true);
 $('#cv-v').addEventListener('input',convert); $('#cv-from').onchange=convert; $('#cv-to').onchange=convert;
 $('#cvswap').onclick=()=>{ const a=$('#cv-from').value; $('#cv-from').value=$('#cv-to').value; $('#cv-to').value=a; convert(); };
 $('#cvpre').addEventListener('click',e=>{ const b=e.target.closest('[data-p]'); if(!b) return; const [a,c]=b.dataset.p.split(','); $('#cv-from').value=a; $('#cv-to').value=c; convert(); $('#cv-v').focus(); });
@@ -1739,6 +1762,23 @@ var qmode=false;
 function setQ(on){ if(on===qmode) return; qmode=on; document.body.classList.toggle('qmode',on);
   if(on) lOpen('search'); else { lClose('search'); $('#q').blur(); requestAnimationFrame(()=>{ dispatchEvent(new Event('resize')); scrollHl(); }); } }
 CLOSERS.search=()=>setQ(false);
+/* slide the list up/down (phones). Stored as a % of the map+list area; snaps to fully-up / fully-down near the ends. */
+(function(){
+  const g=$('#mgrip'), m=document.querySelector('main'); let y0=0, s0=0, moved=false;
+  const set=v=>{ m.style.setProperty('--usplit',v+'%'); document.body.classList.toggle('mapsmall',v<28); };
+  try{ const v=+localStorage.getItem('shop-split'); if(v>=8&&v<=80) set(v); }catch(e){}
+  const cur=()=>{ const r=m.getBoundingClientRect(); return (document.getElementById('mlist').getBoundingClientRect().top-r.top)/r.height*100; };
+  g.addEventListener('pointerdown',e=>{ y0=e.clientY; s0=cur(); moved=false; g.setPointerCapture(e.pointerId); g.classList.add('drag'); document.body.classList.add('splitting'); });
+  g.addEventListener('pointermove',e=>{ if(!g.classList.contains('drag')) return;
+    const d=(e.clientY-y0)/m.getBoundingClientRect().height*100; if(Math.abs(d)>1) moved=true;
+    set(Math.max(8,Math.min(80,s0+d))); });
+  const end=()=>{ if(!g.classList.contains('drag')) return; g.classList.remove('drag'); document.body.classList.remove('splitting');
+    let v=cur(); if(!moved) v=v<30?45:12;                 // tap: toggle small map <-> normal
+    v=v<14?8:v>74?80:Math.round(v); set(v);
+    try{ localStorage.setItem('shop-split',v); }catch(e){}
+    requestAnimationFrame(()=>dispatchEvent(new Event('resize'))); };
+  g.addEventListener('pointerup',end); g.addEventListener('pointercancel',end);
+})();
 function scrollHl(){ const r=document.querySelector('.mrow.hl'); if(r) r.scrollIntoView({block:'center'}); }
 function toOverview(code){ const p=byCode.get(code); if(!p) return;
   setQ(false); if(focus!==p.gi) setFocus(p.gi,false); highlight(code); }
