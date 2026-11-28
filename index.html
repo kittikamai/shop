@@ -441,7 +441,7 @@ body:not(.shop) .shoponly{display:none!important}
   .mtop{padding:8px 10px;gap:0}
   .mtabs{align-items:center;gap:8px}
   #m-res,#mchips{display:none!important}
-  .mgsel{flex:1;min-width:0;height:40px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:600 14.5px var(--f-body);padding:0 34px 0 12px;
+  .mgsel{flex:1 1 0;width:0;min-width:0;height:40px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:600 14.5px var(--f-body);padding:0 34px 0 12px;
     -webkit-appearance:none;appearance:none;text-overflow:ellipsis;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23667' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
   .mgsel.on{border-color:var(--ink)}
@@ -449,6 +449,28 @@ body:not(.shop) .shoponly{display:none!important}
   #m-buy{flex:0 0 auto;height:40px;border-radius:10px;white-space:nowrap}
   #m-buy[aria-selected="true"]{background:var(--buy);color:#fff;border-color:var(--buy);box-shadow:none}
   #m-buy[aria-selected="true"] .n{color:#fff;opacity:.85}
+  /* Start screen ("home", like Google): big logo + name and the search box in the middle, ลองค้นหา and product
+     names under it. Tapping the box slides everything up into the normal top bar (see updHome). */
+  body.home header{background:var(--bg);border-bottom:0;padding:9vh 20px 4px}
+  body.home .bar{flex-direction:column;gap:16px}
+  body.home .brandwrap{max-width:none;opacity:1;flex-direction:column;gap:8px}
+  body.home .mark{width:76px;height:76px;flex-basis:76px}
+  body.home .brand{display:flex!important;flex-direction:column;align-items:center;animation:hfade .35s ease-out}
+  body.home .brand .nm{font-size:26px}
+  body.home .search{width:100%;flex:none}
+  body.home #q{height:52px}
+  body.home #clear{visibility:hidden}
+  body.home.dataoff .brandwrap::after{top:-3px;right:calc(50% - 44px)}
+  body.home .mlist{background:var(--bg);border-top:0;box-shadow:none}
+  body.hanim .brandwrap::after{opacity:0}
+  @keyframes hfade{from{opacity:0;transform:translateY(-6px)}}
+  /* product names on the start screen: names only, like search suggestions */
+  .msugg{display:grid;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .msugg .mrow{border:0;border-radius:0;background:none;padding:12px 12px;gap:12px}
+  .msugg .mrow+.mrow{border-top:1px solid var(--line)}
+  .msugg .mrow::before{content:"";flex:0 0 16px;height:16px;opacity:.55;background:no-repeat center/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23334' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E")}
+  .msugg .mn{font-weight:500}
+  .msugg .mm,.msugg .madd,.msugg .mstep,.msugg .mthumb{display:none!important}
   body.qmode main,body.noq main{--split:0%}
   body.noq #graph,body.noq .tools,body.noq .info,body.noq .conv,body.noq .empty,
   body.qmode #graph,body.qmode .tools,body.qmode .info,body.qmode .conv,body.qmode .empty{display:none!important}
@@ -732,6 +754,7 @@ const DATA=buildFromRaw(LOADED.raw);
   if(LOADED.src==='cache'||LOADED.src==='fallback'){ u.classList.add('off'); document.body.classList.add('dataoff'); } }
 $('.brandwrap').addEventListener('click',()=>{ const t=$('#upd').textContent; if(t&&isPhone()) toast(t); });
 document.body.classList.add('noq');
+if(window.matchMedia('(max-width:720px)').matches) document.body.classList.add('home');
 $('#loading').hidden=true;
 const G=DATA.groups.map((g,i)=>({...g,i,syns:g.syn?g.syn.split(/\s*,\s*/).filter(Boolean):[],prods:[]}));
 G.forEach(g=>{g.nSyn=g.syns.map(norm);g.nN=norm(g.n);g.nW=norm(g.w);g.nD=norm(g.d)});
@@ -1640,7 +1663,7 @@ document.body.classList.add('v-list');
 function setView(v){
   if(v!==view&&v!=='list'&&typeof setQ==='function') setQ(false);
   if(v===view) return; const was=view; view=v;
-  document.body.classList.remove('v-list','v-map','v-cats'); document.body.classList.add('v-'+v);
+  document.body.classList.remove('v-list','v-map','v-cats'); document.body.classList.add('v-'+v); if(typeof updHome==='function') updHome();
   document.querySelectorAll('#bnav [data-v]').forEach(b=>{ if(b.dataset.v===v) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   if(was!=='list') lClose(was);
   if(v!=='list') lOpen(v);
@@ -1683,7 +1706,7 @@ function renderPhone(){
       <div class="msec">ลองค้นหา</div>
       <div class="mtry">${TRY.map(t=>`<button class="mchip" data-try="${esc(t)}">${esc(t)}</button>`).join('')}<button class="mchip mcatbtn" data-goview="cats">ดูหมวดหมู่ทั้งหมด ›</button></div>
       <div class="msec"><span>สินค้าแนะนำ</span><button class="mshuf" id="mshuf">สุ่มใหม่ ↻</button></div>`+
-      SUGG.map(k=>byCode.get(k)).filter(Boolean).map(p=>rowHTML({p})).join('');
+      '<div class="msugg">'+SUGG.map(k=>byCode.get(k)).filter(Boolean).map(p=>rowHTML({p})).join('')+'</div>';
     return; }
   if(!R.res.length){ box.innerHTML=`<div class="mhint"><b>ไม่พบสินค้าที่ตรงกับ “${esc(R.q)}”</b>ลองพิมพ์คำอื่น หรือพิมพ์สั้นลง เช่น "กาว" แทน "กาวติดกระเบื้องห้องน้ำ"</div>`; return; }
   renderMChips();
@@ -1718,6 +1741,8 @@ $('#m-buy').onclick=()=>{ if(tab==='buy'&&isPhone()) return $('#m-res').onclick(
 /* + and − keep the keyboard open, so customers can keep typing */
 $('#mrows').addEventListener('mousedown',e=>{ if(e.target.closest('[data-add],[data-dec]')) e.preventDefault(); });
 $('#mrows').addEventListener('click',e=>{
+  if(!R){ const r=e.target.closest('.mrow'), p=r&&byCode.get(r.dataset.code);
+    if(p){ clearTimeout(deb); $('#q').value=p.name; run(p.name); if(p.gi>=0) pickGroup(p.gi); toOverview(p.key); requestAnimationFrame(scrollHl); return; } }
   if(qmode){ const r=e.target.closest('.mrow'); if(r){ toOverview(r.dataset.code); return; } }
   const a=e.target.closest('[data-add]'); if(a){ addCart(a.dataset.add); return; }
   const d=e.target.closest('[data-dec]'); if(d){ decCart(d.dataset.dec); return; }
@@ -1741,7 +1766,7 @@ function run(q){
   const s=$('#summary');
   if(!R) s.innerHTML=''; else if(!R.res.length) s.innerHTML='ไม่พบสินค้า';
   else s.innerHTML=`${R.fuzzy?'<span class="fz">ไม่พบคำตรงตัว แสดงผลที่ใกล้เคียง</span> ':''}พบ <b>${R.res.length.toLocaleString()}</b> รายการ ใน <b>${R.groups.length}</b> กลุ่ม`;
-  build(); renderInfo(); renderStrip();
+  build(); renderInfo(); renderStrip(); if(typeof updHome==='function') updHome();
 }
 /* phones: while typing, the search bar widens over the app name and the ลองค้นหา row hides */
 /* phones: Android can hide the keyboard without leaving the search box, so we watch the screen height:
@@ -1759,7 +1784,7 @@ const setSearching=on=>{ qFocus=on; kbCheck(); setTimeout(kbCheck,350); };
 /* โหมดค้นหา (phones): tapping the search box shows the product list full screen, above the keyboard.
    Tapping a product (or Back) returns to the overview: map on top, list below, that product highlighted. */
 var qmode=false;
-function setQ(on){ if(on===qmode) return; qmode=on; document.body.classList.toggle('qmode',on);
+function setQ(on){ if(on===qmode) return; qmode=on; document.body.classList.toggle('qmode',on); updHome();
   if(on) lOpen('search'); else { lClose('search'); $('#q').blur(); requestAnimationFrame(()=>{ dispatchEvent(new Event('resize')); scrollHl(); }); } }
 CLOSERS.search=()=>setQ(false);
 /* slide the list up/down (phones). Stored as a % of the map+list area; snaps to fully-up / fully-down near the ends. */
@@ -1779,7 +1804,24 @@ CLOSERS.search=()=>setQ(false);
     requestAnimationFrame(()=>dispatchEvent(new Event('resize'))); };
   g.addEventListener('pointerup',end); g.addEventListener('pointercancel',end);
 })();
-function scrollHl(){ const r=document.querySelector('.mrow.hl'); if(r) r.scrollIntoView({block:'center'}); }
+/* start screen on/off, with the logo, search box and list sliding between the centre and the top bar (FLIP) */
+var homeOn=document.body.classList.contains('home');
+function updHome(){ const on=isPhone()&&!R&&!qmode&&view==='list'; if(on===homeOn) return;
+  const anim=homeOn!==null&&!matchMedia('(prefers-reduced-motion: reduce)').matches; homeOn=on;
+  const els=[document.querySelector('header .mark'),$('#sform'),$('#mlist')], a=els.map(e=>e.getBoundingClientRect());
+  document.body.classList.toggle('home',on);
+  if(!anim) return;
+  els.forEach((e,i)=>{ const b=e.getBoundingClientRect(); if(!b.width||!a[i].width) return;
+    const dx=a[i].left-b.left, dy=a[i].top-b.top;
+    const kf=i===0?[{transform:`translate(${dx}px,${dy}px) scale(${a[i].width/b.width})`,transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}]
+      :i===1?[{transform:`translate(${dx}px,${dy}px)`,width:a[i].width+'px'},{transform:'none',width:b.width+'px'}]
+      :[{transform:`translateY(${dy}px)`,opacity:.6},{transform:'none',opacity:1}];
+    const an=e.animate(kf,{duration:320,easing:'cubic-bezier(.2,.8,.2,1)'});
+    if(i===0){ const w=e.parentElement; w.style.overflow='visible'; document.body.classList.add('hanim');
+      an.onfinish=an.oncancel=()=>{ w.style.overflow=''; document.body.classList.remove('hanim'); }; } }); }
+addEventListener('resize',()=>updHome());
+function scrollHl(){ const r=document.querySelector('#mrows .mrow.hl'), c=$('#mrows'); if(!r) return;   /* scroll only the list, never the page */
+  c.scrollTop+=r.getBoundingClientRect().top-c.getBoundingClientRect().top-(c.clientHeight-r.offsetHeight)/2; }
 function toOverview(code){ const p=byCode.get(code); if(!p) return;
   setQ(false); if(focus!==p.gi) setFocus(p.gi,false); highlight(code); }
 $('#q').addEventListener('focus',()=>{ setSearching(true); if(isPhone()){ if(view!=='list') setView('list'); setQ(true); } });
