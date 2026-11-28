@@ -393,8 +393,49 @@ body:not(.shop) .shoponly{display:none!important}
   #cartbtn{display:none}
   body.v-list .mlist{display:flex}
   body.v-cats .mcats{display:block}
-  body:not(.v-map) #graph,body:not(.v-map) .tools,body:not(.v-map) .info,body:not(.v-map) .conv,body:not(.v-map) .empty,body:not(.v-map) footer{display:none!important}
-  .mlist{position:absolute;inset:0;flex-direction:column;background:var(--bg);z-index:1}
+  /* ค้นหา + แผนผัง merged: map on top (--split), the search list underneath; footer strip not used on phones */
+  body.v-cats #graph,body.v-cats .tools,body.v-cats .info,body.v-cats .conv,body.v-cats .empty,footer{display:none!important}
+  main{--split:40%}
+  #graph{height:var(--split)}
+  .mlist{position:absolute;inset:var(--split) 0 0 0;flex-direction:column;background:var(--bg);z-index:2;border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(20,35,40,.08)}
+  .tools{top:auto!important;bottom:calc(100% - var(--split) + 8px)!important;left:10px;align-items:flex-end}
+  .tools button{height:auto}
+  #start{display:none!important}
+  .tools button{padding:5px 10px;font-size:12.5px}
+  .conv{bottom:calc(100% - var(--split) + 44px);left:10px;right:10px;width:auto;z-index:6}
+  .empty{bottom:calc(100% - var(--split))}
+  .info{top:8px!important;bottom:auto!important;max-height:calc(var(--split) - 56px)!important;z-index:4}
+  .bnav{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .bnav [data-v=map]{display:none!important}
+  /* compact header: logo + search box only. ลองค้นหา is on the list's start screen, the count is on the tabs,
+     the data status becomes a dot on the logo (tap it to read). Only the "ไม่พบคำตรงตัว…" note stays. */
+  header{padding:8px 12px;gap:6px}
+  .brand,.tryrow{display:none!important}
+  .brandwrap{position:relative;cursor:pointer}
+  body.dataoff .brandwrap::after{content:"";position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+  .upd{display:none}
+  .sub{display:none!important}
+  .sub:has(.fz){display:block!important}
+  .summary{font-size:0}
+  .summary .fz{font-size:12.5px}
+  /* หมวดหมู่ dropdown + ซื้อคู่กัน toggle, in one row (replaces the two tabs and the chip row) */
+  .mtop{padding:8px 10px;gap:0}
+  .mtabs{align-items:center;gap:8px}
+  #m-res,#mchips{display:none!important}
+  .mgsel{flex:1;min-width:0;height:40px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:600 14.5px var(--f-body);padding:0 34px 0 12px;
+    -webkit-appearance:none;appearance:none;text-overflow:ellipsis;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23667' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+  .mgsel.on{border-color:var(--ink)}
+  .mtop.buy .mgsel.on{border-color:var(--buy)}
+  #m-buy{flex:0 0 auto;height:40px;border-radius:10px;white-space:nowrap}
+  #m-buy[aria-selected="true"]{background:var(--buy);color:#fff;border-color:var(--buy);box-shadow:none}
+  #m-buy[aria-selected="true"] .n{color:#fff;opacity:.85}
+  body.qmode main,body.noq main{--split:0%}
+  body.noq #graph,body.noq .tools,body.noq .info,body.noq .conv,body.noq .empty,
+  body.qmode #graph,body.qmode .tools,body.qmode .info,body.qmode .conv,body.qmode .empty{display:none!important}
+  body.qmode .mlist{border-top:0;box-shadow:none}
+  body.qmode .madd,body.qmode .mstep{display:none}
+  .mrow.hl{box-shadow:0 0 0 2px var(--accent)}
   .mtop{background:var(--surface);border-bottom:1px solid var(--line);padding:8px 12px;display:grid;gap:8px}
   .mtabs{display:flex;gap:4px}
   .mchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
@@ -484,7 +525,7 @@ body:not(.shop) .shoponly{display:none!important}
 <main>
   <section class="mlist" id="mlist" aria-label="รายการสินค้า">
     <div class="mtop" id="mtop" hidden>
-      <div class="mtabs" role="tablist"><button class="tab" role="tab" id="m-res" aria-selected="true">ผลการค้นหา<span class="n" id="mn-res">0</span></button><button class="tab buyt" role="tab" id="m-buy" aria-selected="false">ซื้อคู่กัน<span class="n" id="mn-buy">0</span></button></div>
+      <div class="mtabs" role="tablist"><select class="mgsel" id="mgsel" aria-label="เลือกหมวดหมู่"></select><button class="tab" role="tab" id="m-res" aria-selected="true">ผลการค้นหา<span class="n" id="mn-res">0</span></button><button class="tab buyt" role="tab" id="m-buy" aria-selected="false">ซื้อคู่กัน<span class="n" id="mn-buy">0</span></button></div>
       <div class="mchips" id="mchips"></div>
     </div>
     <div class="mrows" id="mrows"></div>
@@ -668,7 +709,9 @@ const DATA=buildFromRaw(LOADED.raw);
 { const u=$('#upd'); const t=DATA.updated?new Date(DATA.updated):null;
   const ts=t&&!isNaN(t)?t.toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'}):'';
   u.textContent=LOADED.src==='live'?(ts?'ข้อมูล ณ '+ts:''):LOADED.src==='cache'?'ออฟไลน์ · แสดงข้อมูลล่าสุดที่บันทึกไว้':LOADED.src==='fallback'?'เชื่อมต่อข้อมูลล่าสุดไม่ได้ · แสดงข้อมูลสำรอง':(ts?'ข้อมูล ณ '+ts:'');
-  if(LOADED.src==='cache'||LOADED.src==='fallback') u.classList.add('off'); }
+  if(LOADED.src==='cache'||LOADED.src==='fallback'){ u.classList.add('off'); document.body.classList.add('dataoff'); } }
+$('.brandwrap').addEventListener('click',()=>{ const t=$('#upd').textContent; if(t&&isPhone()) toast(t); });
+document.body.classList.add('noq');
 $('#loading').hidden=true;
 const G=DATA.groups.map((g,i)=>({...g,i,syns:g.syn?g.syn.split(/\s*,\s*/).filter(Boolean):[],prods:[]}));
 G.forEach(g=>{g.nSyn=g.syns.map(norm);g.nN=norm(g.n);g.nW=norm(g.w);g.nD=norm(g.d)});
@@ -893,6 +936,7 @@ function highlight(code){
   renderStrip(); render();
   const el=document.querySelector(`.card[data-code="${CSS.escape(code)}"]`);
   if(el) el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+  if(isPhone()) requestAnimationFrame(scrollHl);
 }
 
 /* ---------- info panel: a small window, minimised by default on phones ---------- */
@@ -1571,6 +1615,7 @@ $('#cvpre').addEventListener('click',e=>{ const b=e.target.closest('[data-p]'); 
 let view='list', mShown=60;
 document.body.classList.add('v-list');
 function setView(v){
+  if(v!==view&&v!=='list'&&typeof setQ==='function') setQ(false);
   if(v===view) return; const was=view; view=v;
   document.body.classList.remove('v-list','v-map','v-cats'); document.body.classList.add('v-'+v);
   document.querySelectorAll('#bnav [data-v]').forEach(b=>{ if(b.dataset.v===v) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
@@ -1594,6 +1639,10 @@ function renderMChips(){
   else if(R) order=R.groups.map(x=>x.g.i).filter(i=>cnt.has(i));
   cnt.forEach((_,i)=>{ if(!order.includes(i)) order.push(i); });
   box.className='mchips'+(tab==='buy'?' buy':'');
+  { const d=$('#mgsel'), all=tab==='buy'?'ซื้อคู่กันทั้งหมด':'ทุกหมวดหมู่';
+    $('#mtop').classList.toggle('buy',tab==='buy'); d.classList.toggle('on',sel!=null); d.disabled=order.length<2&&sel==null;
+    d.innerHTML=`<option value="">${all} (${base.length.toLocaleString()})</option>`+
+      order.map(i=>`<option value="${i}"${sel===i?' selected':''}>${esc(G[i].n)} (${cnt.get(i).toLocaleString()})</option>`).join(''); }
   if(order.length<2&&sel==null){ box.innerHTML=''; box.hidden=true; return; }
   box.hidden=false;
   box.innerHTML=`<button class="mchip" data-fg="" aria-pressed="${sel==null}">ทั้งหมด<span class="c">${base.length.toLocaleString()}</span></button>`+
@@ -1607,7 +1656,7 @@ function renderPhone(){
   const box=$('#mrows');
   $('#mtop').hidden=!(R&&R.res.length);
   if(!R){ if(!SUGG.length) shuffleSugg();
-    box.innerHTML=`<div class="mstart"><b>พิมพ์ชื่อสินค้าที่ต้องการ</b><span>ชื่อสินค้า คำที่ลูกค้าเรียก งานที่จะทำ หรือรหัสสินค้า</span></div>
+    box.innerHTML=`<div style="height:4px"></div>
       <div class="msec">ลองค้นหา</div>
       <div class="mtry">${TRY.map(t=>`<button class="mchip" data-try="${esc(t)}">${esc(t)}</button>`).join('')}<button class="mchip mcatbtn" data-goview="cats">ดูหมวดหมู่ทั้งหมด ›</button></div>
       <div class="msec"><span>สินค้าแนะนำ</span><button class="mshuf" id="mshuf">สุ่มใหม่ ↻</button></div>`+
@@ -1635,16 +1684,18 @@ function renderCats(){
 }
 $('#mcats').addEventListener('click',e=>{ const b=e.target.closest('[data-cg]'); if(!b) return; const g=G[+b.dataset.cg];
   $('#q').value=g.n; run(g.n); setFocus(g.i); setView('list'); });
-$('#mchips').addEventListener('click',e=>{ const b=e.target.closest('[data-fg]'); if(!b) return;
-  const gi=b.dataset.fg===''?null:+b.dataset.fg; mShown=60; $('#mrows').scrollTop=0;
+$('#mgsel').addEventListener('change',e=>pickGroup(e.target.value===''?null:+e.target.value));
+$('#mchips').addEventListener('click',e=>{ const b=e.target.closest('[data-fg]'); if(!b) return; pickGroup(b.dataset.fg===''?null:+b.dataset.fg); });
+function pickGroup(gi){ mShown=60; $('#mrows').scrollTop=0;
   if(tab==='buy'){ fsBuyG=gi; renderPhone(); }
   else if(gi==null){ focusAuto=true; shown=120; renderStrip(); }
-  else setFocus(gi); });
+  else setFocus(gi); }
 $('#m-res').onclick=()=>{ tab='res'; shown=120; mShown=60; fsBuyG=null; $('#mrows').scrollTop=0; renderStrip(); };
-$('#m-buy').onclick=()=>{ tab='buy'; shown=120; mShown=60; fsBuyG=null; $('#mrows').scrollTop=0; renderStrip(); };
+$('#m-buy').onclick=()=>{ if(tab==='buy'&&isPhone()) return $('#m-res').onclick(); tab='buy'; shown=120; mShown=60; fsBuyG=null; $('#mrows').scrollTop=0; renderStrip(); };
 /* + and − keep the keyboard open, so customers can keep typing */
 $('#mrows').addEventListener('mousedown',e=>{ if(e.target.closest('[data-add],[data-dec]')) e.preventDefault(); });
 $('#mrows').addEventListener('click',e=>{
+  if(qmode){ const r=e.target.closest('.mrow'); if(r){ toOverview(r.dataset.code); return; } }
   const a=e.target.closest('[data-add]'); if(a){ addCart(a.dataset.add); return; }
   const d=e.target.closest('[data-dec]'); if(d){ decCart(d.dataset.dec); return; }
   if(e.target.id==='mmore'){ mShown+=60; renderPhone(); return; }
@@ -1663,7 +1714,7 @@ window.matchMedia('(max-width:720px)').addEventListener('change',()=>{ build(); 
 /* ---------- wiring ---------- */
 function run(q){
   /* the top group is selected in the graph (to show its ซื้อคู่กัน), but lists still show every result until the customer picks a group */
-  R=search(q); focus=R&&R.groups.length?R.groups[0].g.i:null; focusAuto=true; tab='res'; hlCode=null; shown=120; mShown=60; $('#mrows').scrollTop=0;
+  R=search(q); document.body.classList.toggle('noq',!R); focus=R&&R.groups.length?R.groups[0].g.i:null; focusAuto=true; tab='res'; hlCode=null; shown=120; mShown=60; $('#mrows').scrollTop=0;
   const s=$('#summary');
   if(!R) s.innerHTML=''; else if(!R.res.length) s.innerHTML='ไม่พบสินค้า';
   else s.innerHTML=`${R.fuzzy?'<span class="fz">ไม่พบคำตรงตัว แสดงผลที่ใกล้เคียง</span> ':''}พบ <b>${R.res.length.toLocaleString()}</b> รายการ ใน <b>${R.groups.length}</b> กลุ่ม`;
@@ -1682,7 +1733,16 @@ function kbCheck(){ const h=viewH();
 window.addEventListener('orientationchange',()=>{ fullH=0; setTimeout(kbCheck,400); });
 fullH=viewH();
 const setSearching=on=>{ qFocus=on; kbCheck(); setTimeout(kbCheck,350); };
-$('#q').addEventListener('focus',()=>{ setSearching(true); if(isPhone()&&view!=='list') setView('list'); });
+/* โหมดค้นหา (phones): tapping the search box shows the product list full screen, above the keyboard.
+   Tapping a product (or Back) returns to the overview: map on top, list below, that product highlighted. */
+var qmode=false;
+function setQ(on){ if(on===qmode) return; qmode=on; document.body.classList.toggle('qmode',on);
+  if(on) lOpen('search'); else { lClose('search'); $('#q').blur(); requestAnimationFrame(()=>{ dispatchEvent(new Event('resize')); scrollHl(); }); } }
+CLOSERS.search=()=>setQ(false);
+function scrollHl(){ const r=document.querySelector('.mrow.hl'); if(r) r.scrollIntoView({block:'center'}); }
+function toOverview(code){ const p=byCode.get(code); if(!p) return;
+  setQ(false); if(focus!==p.gi) setFocus(p.gi,false); highlight(code); }
+$('#q').addEventListener('focus',()=>{ setSearching(true); if(isPhone()){ if(view!=='list') setView('list'); setQ(true); } });
 $('#q').addEventListener('blur',()=>setTimeout(()=>{ if(document.activeElement!==$('#q')) setSearching(false); },120));
 $('#q').addEventListener('keydown',e=>{ if(e.key==='Enter'&&isPhone()) $('#q').blur(); });
 let deb; $('#q').addEventListener('input',e=>{clearTimeout(deb);deb=setTimeout(()=>run(e.target.value),180)});
