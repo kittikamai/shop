@@ -1701,12 +1701,10 @@ function renderPhone(){
   $('#m-res').setAttribute('aria-selected',tab==='res'); $('#m-buy').setAttribute('aria-selected',tab==='buy');
   const box=$('#mrows');
   $('#mtop').hidden=!(R&&R.res.length);
-  if(!R){ if(!SUGG.length) shuffleSugg();
+  if(!R){   /* start screen: only ลองค้นหา (no product list) */
     box.innerHTML=`<div style="height:4px"></div>
       <div class="msec">ลองค้นหา</div>
-      <div class="mtry">${TRY.map(t=>`<button class="mchip" data-try="${esc(t)}">${esc(t)}</button>`).join('')}<button class="mchip mcatbtn" data-goview="cats">ดูหมวดหมู่ทั้งหมด ›</button></div>
-      <div class="msec"><span>สินค้าแนะนำ</span><button class="mshuf" id="mshuf">สุ่มใหม่ ↻</button></div>`+
-      '<div class="msugg">'+SUGG.map(k=>byCode.get(k)).filter(Boolean).map(p=>rowHTML({p})).join('')+'</div>';
+      <div class="mtry">${TRY.map(t=>`<button class="mchip" data-try="${esc(t)}">${esc(t)}</button>`).join('')}<button class="mchip mcatbtn" data-goview="cats">ดูหมวดหมู่ทั้งหมด ›</button></div>`;
     return; }
   if(!R.res.length){ box.innerHTML=`<div class="mhint"><b>ไม่พบสินค้าที่ตรงกับ “${esc(R.q)}”</b>ลองพิมพ์คำอื่น หรือพิมพ์สั้นลง เช่น "กาว" แทน "กาวติดกระเบื้องห้องน้ำ"</div>`; return; }
   renderMChips();
