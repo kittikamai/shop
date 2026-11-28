@@ -417,6 +417,13 @@ body:not(.shop) .shoponly{display:none!important}
   .mstep span{min-width:22px;text-align:center;font-family:var(--f-mono);font-weight:600}
   .mhint{color:var(--muted);text-align:center;padding:32px 18px;font-size:14px;line-height:1.6}
   .mhint b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+  .mstart{text-align:center;padding:18px 12px 6px;display:grid;gap:2px}
+  .mstart b{font-size:16px}
+  .mstart span{font-size:13px;color:var(--muted)}
+  .msec{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:var(--muted);padding:6px 4px 0}
+  .mshuf{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:600;color:var(--brand-2)}
+  .mtry{display:flex;flex-wrap:wrap;gap:6px}
+  .mcatbtn{color:var(--brand-2);border-color:color-mix(in srgb,var(--brand-2) 45%,var(--line))}
   .mmore{border:1px dashed var(--line);background:none;border-radius:12px;padding:12px;color:var(--muted)}
   .mcats{position:absolute;inset:0;overflow-y:auto;background:var(--bg);padding:6px 12px 20px;z-index:1}
   .mcat{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:8px;overflow:hidden}
@@ -1591,13 +1598,25 @@ function renderPhone(){
   $('#m-res').setAttribute('aria-selected',tab==='res'); $('#m-buy').setAttribute('aria-selected',tab==='buy');
   const box=$('#mrows');
   $('#mtop').hidden=!(R&&R.res.length);
-  if(!R){ box.innerHTML='<div class="mhint"><b>พิมพ์ชื่อสินค้าที่ต้องการ</b>ชื่อสินค้า คำที่ลูกค้าเรียก งานที่จะทำ หรือรหัสสินค้า<br>หรือแตะ "ลองค้นหา" ด้านบน / "หมวดหมู่" ด้านล่าง</div>'; return; }
+  if(!R){ if(!SUGG.length) shuffleSugg();
+    box.innerHTML=`<div class="mstart"><b>พิมพ์ชื่อสินค้าที่ต้องการ</b><span>ชื่อสินค้า คำที่ลูกค้าเรียก งานที่จะทำ หรือรหัสสินค้า</span></div>
+      <div class="msec">ลองค้นหา</div>
+      <div class="mtry">${TRY.map(t=>`<button class="mchip" data-try="${esc(t)}">${esc(t)}</button>`).join('')}<button class="mchip mcatbtn" data-goview="cats">ดูหมวดหมู่ทั้งหมด ›</button></div>
+      <div class="msec"><span>สินค้าแนะนำ</span><button class="mshuf" id="mshuf">สุ่มใหม่ ↻</button></div>`+
+      SUGG.map(k=>byCode.get(k)).filter(Boolean).map(p=>rowHTML({p})).join('');
+    return; }
   if(!R.res.length){ box.innerHTML=`<div class="mhint"><b>ไม่พบสินค้าที่ตรงกับ “${esc(R.q)}”</b>ลองพิมพ์คำอื่น หรือพิมพ์สั้นลง เช่น "กาว" แทน "กาวติดกระเบื้องห้องน้ำ"</div>`; return; }
   renderMChips();
   const list=fullList();
   box.innerHTML=list.length?list.slice(0,mShown).map(rowHTML).join('')+(list.length>mShown?`<button class="mmore" id="mmore">แสดงเพิ่มอีก ${(list.length-mShown).toLocaleString()} รายการ</button>`:'')
     :`<div class="mhint">${tab==='buy'?'กลุ่มนี้ยังไม่มีสินค้าที่แนะนำให้ซื้อคู่กัน':'ไม่มีสินค้าในรายการนี้'}</div>`;
 }
+/* สินค้าแนะนำ on the start screen: random priced products, one per group, new set on สุ่มใหม่ */
+const TRY=[...document.querySelectorAll('.tryrow .chip')].map(c=>c.dataset.q).concat(['สีน้ำอะคริลิก','ตะปู','ไม้อัด','สายไฟ']).filter((t,i,a)=>t&&a.indexOf(t)===i);
+let SUGG=[];
+function shuffleSugg(n=12){ const pool=P.filter(p=>p.price>0&&p.gi>=0), seen=new Set(), out=[];
+  for(let t=0;t<400&&out.length<n&&pool.length;t++){ const p=pool[Math.floor(Math.random()*pool.length)]; if(seen.has(p.gi)) continue; seen.add(p.gi); out.push(p.key); }
+  SUGG=out; }
 function renderCats(){
   const box=$('#mcats'); if(box.dataset.done) return;
   const by=new Map(); G.forEach(g=>{ if(!g.prods.length) return; const c=g.c||'อื่น ๆ'; if(!by.has(c)) by.set(c,[]); by.get(c).push(g); });
@@ -1621,6 +1640,9 @@ $('#mrows').addEventListener('click',e=>{
   const a=e.target.closest('[data-add]'); if(a){ addCart(a.dataset.add); return; }
   const d=e.target.closest('[data-dec]'); if(d){ decCart(d.dataset.dec); return; }
   if(e.target.id==='mmore'){ mShown+=60; renderPhone(); return; }
+  if(e.target.closest('#mshuf')){ shuffleSugg(); renderPhone(); $('#mrows').scrollTop=0; return; }
+  const t=e.target.closest('[data-try]'); if(t){ $('#q').value=t.dataset.try; run(t.dataset.try); return; }
+  const gv=e.target.closest('[data-goview]'); if(gv){ setView(gv.dataset.goview); return; }
   const r=e.target.closest('.mrow'); if(r) openModal(r.dataset.code);
 });
 $('#mrows').addEventListener('scroll',e=>{ const g=e.target; if(g.querySelector('#mmore')&&g.scrollTop+g.clientHeight>g.scrollHeight-300){ mShown+=60; renderPhone(); } });
@@ -1640,9 +1662,21 @@ function run(q){
   build(); renderInfo(); renderStrip();
 }
 /* phones: while typing, the search bar widens over the app name and the ลองค้นหา row hides */
-const setSearching=on=>document.body.classList.toggle('searching',on);
+/* phones: Android can hide the keyboard without leaving the search box, so we watch the screen height:
+   the bottom menu and the ลองค้นหา row hide only while the keyboard is really on screen */
+let qFocus=false, fullH=0;
+const viewH=()=>window.visualViewport?Math.round(visualViewport.height):window.innerHeight;
+function kbCheck(){ const h=viewH();
+  if(!qFocus||h>fullH) fullH=h;   /* tallest height seen = keyboard down */
+  const kb=qFocus&&isPhone()&&fullH-h>120;
+  document.body.classList.toggle('searching',kb); }
+(window.visualViewport||window).addEventListener('resize',kbCheck);
+window.addEventListener('orientationchange',()=>{ fullH=0; setTimeout(kbCheck,400); });
+fullH=viewH();
+const setSearching=on=>{ qFocus=on; kbCheck(); setTimeout(kbCheck,350); };
 $('#q').addEventListener('focus',()=>{ setSearching(true); if(isPhone()&&view!=='list') setView('list'); });
 $('#q').addEventListener('blur',()=>setTimeout(()=>{ if(document.activeElement!==$('#q')) setSearching(false); },120));
+$('#q').addEventListener('keydown',e=>{ if(e.key==='Enter'&&isPhone()) $('#q').blur(); });
 let deb; $('#q').addEventListener('input',e=>{clearTimeout(deb);deb=setTimeout(()=>run(e.target.value),180)});
 $('#sform').addEventListener('submit',e=>{e.preventDefault();run($('#q').value)});
 $('#clear').onclick=()=>{$('#q').value='';run('');$('#q').focus()};
