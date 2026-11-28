@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ร้าน · คำสั่งซื้อ</title>
+<link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/logo-mark-180.png">
+<meta name="theme-color" content="#c2410c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="order.css">
+<style>
+.wrap{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);height:calc(100vh - 55px);height:calc(100dvh - 55px)}
+.list{border-right:1px solid var(--line);overflow:auto;background:var(--surface)}
+.filters{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:1;scrollbar-width:thin}
+.filters button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:3px 11px;font-size:13px;white-space:nowrap}
+.filters button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+.ord{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;width:100%}
+.ord[aria-current="true"]{background:var(--soft)}
+.ord .nm{font-weight:700;display:flex;gap:6px;align-items:center}
+.ord .nm .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:0 0 9px}
+.ord .meta{font-size:12.5px;color:var(--muted)}
+.ord .r{text-align:right;display:grid;gap:2px;justify-items:end}
+.detail{overflow:auto}
+.detail main{max-width:760px}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 64px 84px 78px 28px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.ed.h{font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding-top:0}
+.ed input{padding:5px 6px;font-size:14px;font-family:var(--f-mono);width:100%;text-align:right}
+.ed .lt{font-family:var(--f-mono);text-align:right;font-weight:600}
+.ed .x{border:0;background:none;color:var(--muted);font-size:16px;padding:0}
+.ed .ask{color:var(--bad);font-size:12px}
+.ed.add input{text-align:left;font-family:var(--f-body)}
+.adj{display:flex;gap:8px;align-items:center;font-size:13.5px}
+.adj input{width:120px;font-family:var(--f-mono);text-align:right}
+.inbox{background:color-mix(in srgb,var(--accent) 12%,var(--surface));border:1px solid var(--accent);border-radius:10px;padding:8px 12px;font-size:13.5px}
+.slipimg{max-width:100%;border-radius:10px;border:1px solid var(--line)}
+.login{max-width:380px;margin:40px auto;padding:0 14px}
+.login form{display:grid;gap:10px}
+.login label{display:grid;gap:4px;font-size:13.5px}
+.back{display:none}
+@media (max-width:760px){
+  .wrap{grid-template-columns:1fr}
+  .wrap .detail{display:none}
+  body.open .wrap .list{display:none}
+  body.open .wrap .detail{display:block}
+  .back{display:inline}
+  .ed{grid-template-columns:minmax(0,1fr) 54px 74px 70px 24px;gap:4px}
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <img class="mark" src="assets/logo-mark.svg" alt="">
+  <button class="lnk back" id="back">← รายการ</button>
+  <h1 id="title">คำสั่งซื้อออนไลน์</h1>
+  <button class="lnk" id="sound" hidden>เปิดเสียงแจ้งเตือน</button>
+  <button class="lnk" id="logout" hidden>ออกจากระบบ</button>
+</div>
+
+<div class="login" id="login" hidden>
+  <div class="card">
+    <h2>เข้าสู่ระบบร้าน</h2>
+    <form id="lform">
+      <label>อีเมล<input id="lemail" type="email" autocomplete="username" required></label>
+      <label>รหัสผ่าน<input id="lpass" type="password" autocomplete="current-password" required></label>
+      <p class="err" id="lerr"></p>
+      <button class="btn pri">เข้าสู่ระบบ</button>
+    </form>
+  </div>
+</div>
+<div class="login" id="notadmin" hidden><div class="card"></div></div>
+
+<div class="wrap" id="app" hidden>
+  <div class="list">
+    <div class="filters" id="filters"></div>
+    <div id="orders"><div class="spin"></div></div>
+  </div>
+  <div class="detail" id="detail"><main id="dmain"><p class="empty">เลือกคำสั่งซื้อทางซ้าย</p></main></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script type="module">
+import * as fb from './fb.js';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const r2 = n => Math.round(n * 100) / 100;
+const when = t => t ? new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+const shortNo = id => String(id).slice(-6).toUpperCase();
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2000); };
+const num = v => { const n = parseFloat(String(v).replace(/[,\s฿]/g, '')); return isFinite(n) ? n : 0; };
+const ST = { waiting: 'รอตรวจ', changed: 'รอลูกค้ายืนยัน', approved: 'รอชำระเงิน', paid: 'ส่งสลิปแล้ว', done: 'เสร็จสิ้น', cancelled: 'ยกเลิก' };
+const WHAT = { new: 'คำสั่งซื้อใหม่', chat: 'ลูกค้าส่งข้อความ', paid: 'ลูกค้าส่งสลิปแล้ว', accept: 'ลูกค้ายืนยันตามที่แก้ไข', cancel: 'ลูกค้ายกเลิก' };
+const FILTERS = [['todo', 'ต้องดู'], ['waiting', 'รอตรวจ'], ['changed', 'รอลูกค้า'], ['approved', 'รอชำระ'], ['paid', 'ส่งสลิปแล้ว'], ['done', 'เสร็จ'], ['cancelled', 'ยกเลิก'], ['all', 'ทั้งหมด']];
+
+if (!fb.ready) { $('#notadmin').hidden = false; $('#notadmin .card').innerHTML = '<h2>ยังไม่ได้ตั้งค่า Firebase</h2><p class="sm">ใส่ค่า FIREBASE ใน config.js ตาม README → สั่งซื้อออนไลน์ (Firebase)</p>'; }
+
+let ORDERS = [], INBOX = {}, sel = null, filter = 'todo', offs = [], draft = {}, lastItemsKey = '', soundOn = false, prevInbox = null;
+
+/* ---------- login ---------- */
+$('#lform').onsubmit = async e => {
+  e.preventDefault(); $('#lerr').textContent = '';
+  try { await fb.adminLogin($('#lemail').value.trim(), $('#lpass').value); }
+  catch (x) { $('#lerr').textContent = 'เข้าสู่ระบบไม่สำเร็จ: ' + (x.code || x.message); }
+};
+$('#logout').onclick = () => fb.adminLogout();
+fb.ready && fb.onAdmin(u => {
+  offs.forEach(f => f()); offs = [];
+  $('#login').hidden = !!u; $('#logout').hidden = !u; $('#app').hidden = !(u && u.admin); $('#sound').hidden = !(u && u.admin);
+  $('#notadmin').hidden = !(u && !u.admin);
+  if (u && !u.admin) $('#notadmin .card').innerHTML = `<h2>บัญชีนี้ยังไม่ได้เป็นแอดมิน</h2><p class="sm">เปิด Firebase console → Realtime Database → Data แล้วเพิ่ม<br><code>admins / ${esc(u.uid)} : true</code><br>จากนั้นรีเฟรชหน้านี้</p>`;
+  if (u && u.admin) start();
+});
+
+function start() {
+  offs.push(fb.watchOrders(a => { ORDERS = a; renderList(); renderDetail(); }, e => toast('โหลดคำสั่งซื้อไม่ได้: ' + e.code)));
+  offs.push(fb.watchInbox(x => { alertNew(x); INBOX = x; renderList(); if (sel && INBOX[sel] && !document.hidden) fb.clearInbox(sel).catch(() => {}); }));
+}
+
+/* ---------- alerts ---------- */
+let actx;
+function beep() { if (!soundOn) return; try { actx = actx || new AudioContext(); [0, .22].forEach(d => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.25, actx.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d + .18); o.connect(g).connect(actx.destination); o.start(actx.currentTime + d); o.stop(actx.currentTime + d + .2); }); } catch (e) {} }
+function alertNew(x) {
+  if (prevInbox) {
+    const fresh = Object.keys(x).filter(k => !prevInbox[k] || prevInbox[k].at !== x[k].at);
+    if (fresh.length) {
+      beep();
+      const o = ORDERS.find(o => o.id === fresh[0]), t = (WHAT[x[fresh[0]].what] || 'มีความเคลื่อนไหว') + (o ? ' · ' + o.name : '');
+      if (document.hidden && window.Notification && Notification.permission === 'granted') try { new Notification(t, { icon: 'assets/logo-mark-192.png', tag: fresh[0] }); } catch (e) {}
+      if (fresh[0] !== sel || document.hidden) toast(t);
+    }
+  }
+  prevInbox = x;
+  const n = Object.keys(x).length; document.title = (n ? `(${n}) ` : '') + 'ร้าน · คำสั่งซื้อ';
+}
+$('#sound').onclick = async () => {
+  soundOn = true; actx = actx || new AudioContext(); actx.resume(); beep();
+  if (window.Notification && Notification.permission === 'default') try { await Notification.requestPermission(); } catch (e) {}
+  $('#sound').textContent = 'เสียงเปิดอยู่'; $('#sound').disabled = true;
+};
+
+/* ---------- list ---------- */
+const inFilter = (o, f) => f === 'all' ? true : f === 'todo' ? (INBOX[o.id] || o.status === 'waiting' || o.status === 'paid') : o.status === f;
+function renderList() {
+  $('#filters').innerHTML = FILTERS.map(([k, t]) => { const n = ORDERS.filter(o => inFilter(o, k)).length; return `<button data-f="${k}" aria-pressed="${k === filter}">${t}${k !== 'all' && n ? ' ' + n : ''}</button>`; }).join('');
+  const a = ORDERS.filter(o => inFilter(o, filter));
+  $('#orders').innerHTML = a.length ? a.map(o => `<button class="ord" data-id="${esc(o.id)}" aria-current="${o.id === sel}">
+      <div><div class="nm">${INBOX[o.id] ? '<span class="dot" title="ยังไม่ได้ดู"></span>' : ''}${esc(o.name)}</div><div class="meta">${shortNo(o.id)} · ${when(o.createdAt)}${INBOX[o.id] ? ' · <b>' + esc(WHAT[INBOX[o.id].what] || '') + '</b>' : ''}</div></div>
+      <div class="r"><span class="chip st-${esc(o.status)}">${esc(ST[o.status] || o.status)}</span><span class="meta mono">฿${fmt(o.total)}</span></div></button>`).join('')
+    : '<p class="empty">ไม่มีคำสั่งซื้อในหมวดนี้</p>';
+}
+$('#filters').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; renderList(); } };
+$('#orders').onclick = e => { const b = e.target.closest('[data-id]'); if (b) open(b.dataset.id); };
+$('#back').onclick = () => { document.body.classList.remove('open'); sel = null; renderList(); };
+function open(id) {
+  sel = id; lastItemsKey = ''; document.body.classList.add('open');
+  if (INBOX[id]) fb.clearInbox(id).catch(() => {});
+  $('#dmain').innerHTML = `<div id="dhead"></div><div id="dslip"></div><div class="card"><h2>รายการสินค้า <span class="sm muted">(แก้จำนวนหรือราคาได้)</span></h2><div id="ditems"></div></div><div id="dacts"></div>
+    <div class="card"><h2>แชตกับลูกค้า</h2><div class="chat" id="dchat"></div><form class="chatin" id="dchatf"><textarea id="dtext" maxlength="1000" placeholder="พิมพ์ข้อความถึงลูกค้า (ใช้เป็นเหตุผลตอนกดขอแก้ไขได้)"></textarea><button class="btn pri">ส่ง</button></form></div>`;
+  $('#dchatf').onsubmit = async e => { e.preventDefault(); const t = $('#dtext').value.trim(); if (!t) return; try { await fb.adminUpdate(sel, {}, t); $('#dtext').value = ''; } catch (x) { toast('ส่งไม่สำเร็จ: ' + (x.code || x.message)); } };
+  $('#dtext').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) $('#dchatf').requestSubmit(); };
+  renderList(); renderDetail(); $('.detail').scrollTop = 0;
+}
+
+/* ---------- detail ---------- */
+const itemsOf = o => (Array.isArray(o.items) ? o.items : Object.values(o.items || {})).map(i => Object.assign({}, i));
+function cur(o) { const d = draft[o.id]; return d && d.dirty ? d : { items: itemsOf(o), adjust: o.adjust || 0, dirty: false }; }
+function totals(d) { const sub = r2(d.items.reduce((a, i) => a + i.amt, 0)); return { sub, total: r2(Math.max(0, sub + d.adjust)), ask: d.items.filter(i => !(i.price > 0)).length }; }
+
+function renderDetail() {
+  const o = ORDERS.find(x => x.id === sel); if (!sel || !$('#dhead')) return;
+  if (!o) { $('#dmain').innerHTML = '<p class="empty">คำสั่งซื้อนี้ถูกลบแล้ว</p>'; return; }
+  $('#title').textContent = 'คำสั่งซื้อ ' + shortNo(o.id);
+  $('#dhead').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>${esc(o.name)}</h2><span class="chip st-${esc(o.status)}">${esc(ST[o.status] || o.status)}</span></div>
+    <div class="sm"><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · ${esc(o.ship || '')}<br><span class="muted">${shortNo(o.id)} · สั่งเมื่อ ${when(o.createdAt)} · อัปเดต ${when(o.updatedAt)}</span></div>
+    <div class="row sm"><a href="order.html?id=${encodeURIComponent(o.id)}" target="_blank" rel="noopener">ดูหน้าที่ลูกค้าเห็น</a></div></div>`;
+  $('#dslip').innerHTML = (o.status === 'paid' || o.status === 'done') ? `<div class="card"><h2>สลิปการโอน</h2><div id="slipbox"><button class="btn ghost" id="loadslip">ดูสลิป</button></div></div>` : '';
+  if ($('#loadslip')) $('#loadslip').onclick = async () => { $('#slipbox').innerHTML = '<div class="spin"></div>'; try { const s = await fb.getSlip(o.id); $('#slipbox').innerHTML = s ? `<a href="${s}" download="สลิป-${shortNo(o.id)}.jpg"><img class="slipimg" src="${s}" alt="สลิป"></a><div class="sm muted">แตะรูปเพื่อบันทึก</div>` : '<p class="empty">ไม่มีสลิป</p>'; } catch (x) { $('#slipbox').textContent = 'โหลดสลิปไม่ได้'; } };
+
+  const key = JSON.stringify([o.items, o.adjust, o.status]);
+  if (key !== lastItemsKey && !(draft[o.id] && draft[o.id].dirty)) { lastItemsKey = key; renderItems(o); }
+  renderActs(o);
+  const log = $('#dchat'), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const msgs = Object.values(o.chat || {}).sort((a, b) => (a.at || 0) - (b.at || 0));
+  log.innerHTML = msgs.length ? msgs.map(m => `<div class="msg ${m.from === 'shop' ? 'me' : 'them'}">${m.from === 'customer' ? '<span class="who">ลูกค้า</span>' : ''}${esc(m.text)}<small>${when(m.at)}</small></div>`).join('') : '<p class="empty">ยังไม่มีข้อความ</p>';
+  if (atBottom || log.dataset.id !== o.id) log.scrollTop = log.scrollHeight; log.dataset.id = o.id;
+}
+
+function renderItems(o) {
+  const d = cur(o), lock = o.status === 'done' || o.status === 'cancelled' || o.status === 'paid';
+  $('#ditems').innerHTML = `<div class="ed h"><span>สินค้า</span><span style="text-align:right">จำนวน</span><span style="text-align:right">ราคา/หน่วย</span><span style="text-align:right">รวม</span><span></span></div>` +
+    d.items.map((i, k) => `<div class="ed"><div><b>${esc(i.name)}</b><div class="sm muted">${esc(i.code)} · ${esc(i.unit || '')}${!(i.price > 0) ? ' <span class="ask">ต้องใส่ราคา</span>' : ''}</div></div>
+      <input data-k="${k}" data-f="qty" value="${i.qty}" inputmode="decimal" aria-label="จำนวน"${lock ? ' disabled' : ''}>
+      <input data-k="${k}" data-f="price" value="${i.price || ''}" inputmode="decimal" aria-label="ราคาต่อหน่วย" placeholder="0"${lock ? ' disabled' : ''}>
+      <span class="lt">${fmt(i.amt)}</span>${lock || d.items.length < 2 ? '<span></span>' : `<button class="x" data-rm="${k}" aria-label="ลบรายการ">✕</button>`}</div>`).join('') +
+    (lock ? '' : `<div class="ed add"><input id="addname" placeholder="+ เพิ่มสินค้า (ชื่อ)" aria-label="ชื่อสินค้าที่เพิ่ม"><input id="addqty" placeholder="1" inputmode="decimal" aria-label="จำนวน" style="text-align:right;font-family:var(--f-mono)"><input id="addprice" placeholder="ราคา" inputmode="decimal" aria-label="ราคา" style="text-align:right;font-family:var(--f-mono)"><button class="btn ghost" id="addbtn" style="padding:4px;grid-column:span 2">เพิ่ม</button></div>`) +
+    `<div class="adj" style="margin-top:8px"><span>ค่าส่ง (+) / ส่วนลด (−)</span><input id="adj" value="${d.adjust || ''}" inputmode="decimal" placeholder="0"${lock ? ' disabled' : ''}></div>
+     <div class="sumrow" style="margin-top:6px"><span id="dsumtxt"></span><b id="dtotal"></b></div>`;
+  showTotal(o);
+  const edit = () => { if (!draft[o.id] || !draft[o.id].dirty) draft[o.id] = Object.assign(cur(o), { dirty: true }); return draft[o.id]; };
+  $('#ditems').oninput = e => {
+    const t = e.target, dd = edit();
+    if (t.dataset.k) { const i = dd.items[+t.dataset.k]; i[t.dataset.f] = num(t.value); i.amt = r2(i.qty * i.price); t.closest('.ed').querySelector('.lt').textContent = fmt(i.amt); }
+    else if (t.id === 'adj') dd.adjust = num(t.value);
+    else return;
+    showTotal(o); renderActs(o);
+  };
+  $('#ditems').onclick = e => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { const dd = edit(); dd.items.splice(+rm.dataset.rm, 1); renderItems(o); renderActs(o); }
+    if (e.target.id === 'addbtn') {
+      const name = $('#addname').value.trim(), qty = num($('#addqty').value) || 1, price = num($('#addprice').value);
+      if (!name) return $('#addname').focus();
+      const dd = edit(); dd.items.push({ code: 'เพิ่มโดยร้าน', name: name.slice(0, 200), unit: '', qty, price, amt: r2(qty * price) }); renderItems(o); renderActs(o);
+    }
+  };
+}
+function showTotal(o) {
+  const d = cur(o), t = totals(d);
+  $('#dsumtxt').textContent = 'ยอดที่ลูกค้าต้องจ่าย' + (t.ask ? ` (ยังไม่มีราคา ${t.ask} รายการ)` : '') + (d.dirty ? ' · ยังไม่ได้ส่ง' : '');
+  $('#dtotal').textContent = '฿' + fmt(t.total);
+}
+
+function renderActs(o) {
+  const d = cur(o), t = totals(d), B = [];
+  if (INBOX[o.id]) B.push(`<div class="inbox">${esc(WHAT[INBOX[o.id].what] || '')} · ${when(INBOX[o.id].at)}</div>`);
+  if (o.status === 'waiting' || o.status === 'changed' || o.status === 'approved') {
+    B.push(`<div class="row">
+      <button class="btn ok" data-a="approve"${t.ask || !(t.total > 0) ? ' disabled title="ใส่ราคาให้ครบทุกรายการก่อน"' : o.status === 'approved' && !d.dirty ? ' disabled' : ''}>${o.status === 'approved' && !d.dirty ? 'อนุมัติแล้ว' : 'อนุมัติ · ให้ลูกค้าชำระ ฿' + fmt(t.total)}</button>
+      <button class="btn pri" data-a="change">ขอแก้ไข · ส่งให้ลูกค้ายืนยัน</button></div>`);
+    if (d.dirty) B.push(`<button class="btn ghost" data-a="reset">ยกเลิกการแก้ที่ยังไม่ได้ส่ง</button>`);
+  }
+  if (o.status === 'paid') B.push(`<div class="row"><button class="btn ok" data-a="done">ยืนยันรับเงินแล้ว</button><button class="btn pri" data-a="badslip">สลิปไม่ถูกต้อง · ขอใหม่</button></div>`);
+  if (o.status !== 'done' && o.status !== 'cancelled') B.push(`<button class="btn bad" data-a="cancel">ยกเลิกคำสั่งซื้อ</button>`);
+  else B.push(`<button class="btn bad" data-a="delete">ลบคำสั่งซื้อนี้ (รวมสลิป)</button>`);
+  $('#dacts').innerHTML = `<div class="card">${B.join('')}<p class="sm muted" style="margin:0">ข้อความในช่องแชตด้านล่างจะถูกส่งไปพร้อมกับปุ่มที่กด</p></div>`;
+}
+
+$('#detail').addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b || !sel) return;
+  const o = ORDERS.find(x => x.id === sel); if (!o) return;
+  const d = cur(o), t = totals(d), text = $('#dtext').value.trim(), a = b.dataset.a;
+  const edits = { items: d.items, sub: t.sub, ask: t.ask, adjust: d.adjust, total: t.total };
+  let patch = null, msg = text, ok = '';
+  if (a === 'reset') { delete draft[o.id]; lastItemsKey = ''; renderDetail(); return; }
+  if (a === 'approve') { patch = Object.assign(edits, { status: 'approved' }); msg = text || `ร้านตรวจรายการแล้ว ยอดชำระ ฿${fmt(t.total)} สแกน QR แล้วส่งสลิปได้เลยครับ`; ok = 'อนุมัติแล้ว'; }
+  if (a === 'change') { if (!text && !d.dirty) { toast('พิมพ์ข้อความบอกลูกค้าว่าต้องแก้อะไร หรือแก้รายการก่อน'); $('#dtext').focus(); return; } patch = Object.assign(edits, { status: 'changed' }); msg = text || 'ร้านแก้ไขรายการแล้ว กรุณาตรวจและกดยืนยันครับ'; ok = 'ส่งให้ลูกค้ายืนยันแล้ว'; }
+  if (a === 'done') { patch = { status: 'done' }; msg = text || 'ได้รับเงินแล้ว ขอบคุณครับ'; ok = 'ปิดคำสั่งซื้อแล้ว'; }
+  if (a === 'badslip') { if (!text) { toast('พิมพ์เหตุผลในช่องแชตก่อน เช่น ยอดไม่ตรง'); $('#dtext').focus(); return; } patch = { status: 'approved' }; ok = 'ขอสลิปใหม่แล้ว'; }
+  if (a === 'cancel') { if (!confirm('ยกเลิกคำสั่งซื้อนี้?')) return; patch = { status: 'cancelled' }; msg = text || 'ร้านขอยกเลิกคำสั่งซื้อนี้ครับ'; ok = 'ยกเลิกแล้ว'; }
+  if (a === 'delete') { if (!confirm('ลบคำสั่งซื้อนี้ถาวร?')) return; try { await fb.deleteOrder(o.id); sel = null; document.body.classList.remove('open'); $('#dmain').innerHTML = '<p class="empty">ลบแล้ว</p>'; renderList(); } catch (x) { toast('ลบไม่สำเร็จ: ' + (x.code || x.message)); } return; }
+  if (!patch) return;
+  b.disabled = true;
+  try { await fb.adminUpdate(o.id, patch, msg); delete draft[o.id]; lastItemsKey = ''; $('#dtext').value = ''; toast(ok); renderDetail(); }
+  catch (x) { console.error(x); toast('ไม่สำเร็จ: ' + (x.code || x.message)); b.disabled = false; }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && sel && INBOX[sel]) fb.clearInbox(sel).catch(() => {}); });
+</script>
+</body>
+</html>

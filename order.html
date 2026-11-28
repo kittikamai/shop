@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คำสั่งซื้อ</title>
+<link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/logo-mark-180.png">
+<meta name="theme-color" content="#c2410c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="order.css">
+</head>
+<body>
+<div class="top">
+  <img class="mark" src="assets/logo-mark.svg" alt="">
+  <h1 id="title">คำสั่งซื้อ</h1>
+  <a href="./">← เลือกสินค้าต่อ</a>
+</div>
+<main id="main"><div class="spin" aria-label="กำลังโหลด"></div></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script type="module">
+import * as fb from './fb.js';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const when = t => t ? new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+const shortNo = id => String(id).slice(-6).toUpperCase();
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800); };
+const R = (window.APP_CONFIG || {}).RECEIPT || {};
+const MYORD_LS = 'my-orders-v1';
+const myOrders = () => { try { const a = JSON.parse(localStorage.getItem(MYORD_LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const remember = (id, o) => { const a = myOrders().filter(x => x.id !== id); a.unshift({ id, at: o.createdAt || Date.now(), total: o.total }); try { localStorage.setItem(MYORD_LS, JSON.stringify(a.slice(0, 30))); } catch (e) {} };
+
+const ST = {
+  waiting:   { t: 'ร้านกำลังตรวจสอบรายการ', d: 'ยังไม่ต้องจ่ายเงิน ร้านจะตอบกลับในหน้านี้ เปิดหน้านี้ทิ้งไว้หรือกลับมาดูภายหลังได้', step: 1 },
+  changed:   { t: 'ร้านขอแก้ไขรายการ', d: 'ดูรายการที่ร้านแก้และข้อความจากร้านด้านล่าง ถ้าตกลงให้กด "ยืนยันตามที่ร้านแก้ไข"', step: 1 },
+  approved:  { t: 'ร้านยืนยันแล้ว กรุณาชำระเงิน', d: 'สแกน QR ด้านล่าง แล้วส่งรูปสลิปให้ร้าน', step: 2 },
+  paid:      { t: 'ส่งสลิปแล้ว รอร้านยืนยัน', d: 'ร้านจะตรวจยอดเงินและแจ้งในหน้านี้', step: 3 },
+  done:      { t: 'ร้านได้รับเงินแล้ว ขอบคุณครับ', d: 'ติดต่อร้านผ่านแชตด้านล่างได้ตลอด', step: 4 },
+  cancelled: { t: 'ยกเลิกคำสั่งซื้อแล้ว', d: '', step: 0 }
+};
+
+const id = new URLSearchParams(location.search).get('id');
+if (!fb.ready) $('#main').innerHTML = '<div class="card"><p>ร้านยังไม่เปิดระบบสั่งซื้อออนไลน์</p></div>';
+else if (!id) showList();
+else showOrder(id);
+
+/* ---------- list of this browser's orders ---------- */
+async function showList() {
+  const a = myOrders();
+  $('#title').textContent = 'คำสั่งซื้อของฉัน';
+  if (!a.length) { $('#main').innerHTML = '<div class="card"><p class="empty">ยังไม่มีคำสั่งซื้อจากเครื่องนี้</p><a class="btn pri" style="text-align:center;text-decoration:none" href="./">เลือกสินค้า</a></div>'; return; }
+  $('#main').innerHTML = `<div class="card"><h2>คำสั่งซื้อจากเครื่องนี้</h2><div class="items">${a.map(o =>
+    `<a class="it" href="?id=${encodeURIComponent(o.id)}" style="text-decoration:none;color:inherit"><div><div class="nm">เลขที่ ${shortNo(o.id)}</div><div class="meta">${when(o.at)}</div></div><div style="text-align:right"><span class="chip" data-st="${esc(o.id)}">…</span><div class="meta mono">฿${fmt(o.total)}</div></div></a>`).join('')}</div></div>`;
+  a.slice(0, 10).forEach(async o => {
+    try {
+      const off = await fb.watchOrder(o.id, v => {
+        const c = document.querySelector(`[data-st="${CSS.escape(o.id)}"]`); if (!c) return;
+        if (!v) { c.textContent = 'ไม่พบ'; return; }
+        c.className = 'chip st-' + v.status; c.textContent = (ST[v.status] || {}).t || v.status;
+        c.closest('.it').querySelector('.mono').textContent = '฿' + fmt(v.total);
+        setTimeout(off, 0);
+      });
+    } catch (e) {}
+  });
+}
+
+/* ---------- one order ---------- */
+let O = null, slipData = null, seenShop = 0, first = true;
+async function showOrder(id) {
+  $('#title').textContent = 'คำสั่งซื้อ ' + shortNo(id);
+  try {
+    await fb.watchOrder(id, v => { O = v; if (!v) { $('#main').innerHTML = '<div class="card"><p>ไม่พบคำสั่งซื้อนี้ อาจถูกลบไปแล้ว</p><a href="order.html">ดูคำสั่งซื้อของฉัน</a></div>'; return; } remember(id, v); render(); },
+      e => { console.error(e); $('#main').innerHTML = '<div class="card"><p class="err">เปิดคำสั่งซื้อไม่ได้ (' + esc(e.code || e.message) + ')</p></div>'; });
+  } catch (e) { console.error(e); $('#main').innerHTML = '<div class="card"><p class="err">เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</p></div>'; }
+}
+
+function render() {
+  const o = O, s = ST[o.status] || { t: o.status, d: '', step: 0 };
+  const chatBox = $('#chatlog'), atBottom = !chatBox || chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 40;
+  const draft = $('#chattext') ? $('#chattext').value : '', typing = document.activeElement && document.activeElement.id === 'chattext';
+  const msgs = Object.values(o.chat || {}).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const shopN = msgs.filter(m => m.from === 'shop').length;
+  if (!first && shopN > seenShop && document.hidden) document.title = '(ข้อความใหม่) คำสั่งซื้อ ' + shortNo(id);
+  seenShop = shopN;
+  const items = Array.isArray(o.items) ? o.items : Object.values(o.items || {});
+  const askLeft = (o.status === 'waiting') && items.some(i => !(i.price > 0));
+
+  $('#main').innerHTML = `
+  <div class="banner st-${esc(o.status)}" role="status">
+    <b>${esc(s.t)}</b>${s.d ? `<span>${esc(s.d)}</span>` : ''}
+    ${o.status !== 'cancelled' ? `<div class="steps" aria-hidden="true">${[1, 2, 3, 4].map(n => `<i class="${n <= s.step ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+  </div>
+  ${o.status === 'changed' ? `<div class="row"><button class="btn ok" id="accept">ยืนยันตามที่ร้านแก้ไข</button><button class="btn bad" id="cancel">ยกเลิกคำสั่งซื้อ</button></div>` : ''}
+  ${o.status === 'approved' || o.status === 'paid' ? payHTML(o) : ''}
+  <div class="card">
+    <h2>รายการสินค้า</h2>
+    <div class="items">${items.map(i => `<div class="it"><div><div class="nm">${esc(i.name)}</div><div class="meta">${esc(i.code)} · ${fmt(i.qty)} ${esc(i.unit || '')} × ${i.price > 0 ? '฿' + fmt(i.price) : 'รอร้านแจ้งราคา'}</div></div><div class="lt">${i.price > 0 ? '฿' + fmt(i.amt) : '—'}</div></div>`).join('')}</div>
+    ${o.adjust ? `<div class="sumrow sm"><span>${o.adjust < 0 ? 'ส่วนลด' : 'ค่าส่ง / อื่น ๆ'}</span><span class="mono">${o.adjust < 0 ? '−' : '+'}฿${fmt(Math.abs(o.adjust))}</span></div>` : ''}
+    <div class="sumrow"><span>${askLeft ? 'ยอดเบื้องต้น (รอร้านแจ้งราคาบางรายการ)' : 'ยอดรวม'}</span><b>฿${fmt(o.total)}</b></div>
+    <div class="sm muted">${esc(o.name)} · ${esc(o.phone)} · ${esc(o.ship || '')}<br>สั่งเมื่อ ${when(o.createdAt)}</div>
+  </div>
+  <div class="card">
+    <h2>แชตกับร้าน</h2>
+    <div class="chat" id="chatlog" aria-live="polite">${msgs.length ? msgs.map(m => `<div class="msg ${m.from === 'customer' ? 'me' : 'them'}">${m.from === 'shop' ? '<span class="who">ร้าน</span>' : ''}${esc(m.text)}<small>${when(m.at)}</small></div>`).join('') : '<p class="empty">ยังไม่มีข้อความ ถามร้านได้เลย</p>'}</div>
+    ${o.status !== 'cancelled' ? `<form class="chatin" id="chatform"><textarea id="chattext" maxlength="1000" placeholder="พิมพ์ข้อความถึงร้าน" aria-label="ข้อความถึงร้าน"></textarea><button class="btn pri" id="chatsend">ส่ง</button></form>` : ''}
+  </div>
+  ${o.status === 'waiting' ? `<button class="btn bad" id="cancel">ยกเลิกคำสั่งซื้อ</button>` : ''}
+  <div class="card"><div class="sm">เก็บลิงก์หน้านี้ไว้ เพื่อกลับมาดูสถานะหรือคุยกับร้านจากเครื่องอื่น</div><div class="row"><button class="btn ghost" id="copylink">คัดลอกลิงก์</button><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="order.html">คำสั่งซื้อทั้งหมด</a></div></div>`;
+
+  const log = $('#chatlog'); if (atBottom || first) log.scrollTop = log.scrollHeight;
+  if ($('#chattext')) { $('#chattext').value = draft; if (typing) $('#chattext').focus(); }
+  first = false;
+  wire();
+}
+
+function payHTML(o) {
+  const paid = o.status === 'paid';
+  return `<div class="card pay">
+    <h2>${paid ? 'สลิปที่ส่งแล้ว' : (R.PAYMENT_TITLE || 'ชำระเงิน')}</h2>
+    <div class="amt">฿${fmt(o.total)}</div>
+    ${!paid && R.QR_IMAGE ? `<img class="qr" src="${esc(R.QR_IMAGE)}" alt="QR สำหรับโอนเงิน"><a class="sm" href="${esc(R.QR_IMAGE)}" download="qr-ชำระเงิน.png">บันทึกรูป QR</a>` : ''}
+    ${!paid && R.PAYEE_NAME ? `<div class="sm">ชื่อบัญชี <b>${esc(R.PAYEE_NAME)}</b>${R.PAYEE_NOTE ? '<br>' + esc(R.PAYEE_NOTE) : ''}</div>` : ''}
+    ${slipData ? `<img class="slipprev" src="${slipData}" alt="สลิปที่เลือก"><div class="row" style="width:100%"><button class="btn ghost" id="slipcancel">เลือกใหม่</button><button class="btn ok" id="slipsend">ส่งสลิปให้ร้าน</button></div>`
+      : `<label class="btn ${paid ? 'ghost' : 'pri'} filebtn" style="width:100%">${paid ? 'ส่งสลิปใหม่' : 'แนบรูปสลิป'}<input type="file" accept="image/*" id="slipfile"></label>`}
+    <p class="err" id="sliperr"></p>
+  </div>`;
+}
+
+function wire() {
+  const busy = (b, on, txt) => { if (!b) return; b.disabled = on; if (txt) b.textContent = txt; };
+  if ($('#chatform')) {
+    const send = async e => {
+      e && e.preventDefault(); const t = $('#chattext').value.trim(); if (!t) return;
+      busy($('#chatsend'), true);
+      try { await fb.sendChat(id, 'customer', t); $('#chattext').value = ''; } catch (x) { console.error(x); toast('ส่งข้อความไม่สำเร็จ ลองอีกครั้ง'); busy($('#chatsend'), false); }
+    };
+    $('#chatform').onsubmit = send;
+    $('#chattext').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) send(e); };
+  }
+  if ($('#accept')) $('#accept').onclick = async () => { busy($('#accept'), true, 'กำลังส่ง…'); try { await fb.customerStatus(id, 'approved'); } catch (x) { console.error(x); toast('ไม่สำเร็จ ลองอีกครั้ง'); render(); } };
+  if ($('#cancel')) $('#cancel').onclick = async () => {
+    if (!confirm('ยกเลิกคำสั่งซื้อนี้?')) return;
+    try { await fb.customerStatus(id, 'cancelled'); } catch (x) { console.error(x); toast('ยกเลิกไม่สำเร็จ ลองอีกครั้ง'); }
+  };
+  if ($('#slipfile')) $('#slipfile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { slipData = await fb.shrinkImage(f); render(); } catch (x) { $('#sliperr').textContent = 'เปิดรูปไม่ได้ ลองเลือกรูปอื่น'; }
+  };
+  if ($('#slipcancel')) $('#slipcancel').onclick = () => { slipData = null; render(); };
+  if ($('#slipsend')) $('#slipsend').onclick = async () => {
+    busy($('#slipsend'), true, 'กำลังส่ง…');
+    try { await fb.sendSlip(id, slipData, O.status === 'paid'); slipData = null; toast('ส่งสลิปแล้ว'); render(); }
+    catch (x) { console.error(x); $('#sliperr').textContent = 'ส่งสลิปไม่สำเร็จ ลองอีกครั้ง'; busy($('#slipsend'), false, 'ส่งสลิปให้ร้าน'); }
+  };
+  $('#copylink').onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast('คัดลอกลิงก์แล้ว'); } catch (e) { prompt('คัดลอกลิงก์นี้', location.href); } };
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'คำสั่งซื้อ ' + shortNo(id || ''); });
+</script>
+</body>
+</html>
