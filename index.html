@@ -753,20 +753,28 @@ function search(raw){
 let R=null, focusAuto=false, focus=null, tab='res', hlCode=null, shown=120;
 
 /* ---------- Back button (Android / browser): closes the open window instead of leaving the app ----------
-   Every window (cart, product, order form, receipt, …) is a "layer". While any layer is open there is one extra
-   history entry; Back removes it, and we close the top layer. Closing with ✕ removes the entry again. */
-const STK=[]; let guard=false, skipPop=0;
+   Every window (cart, product, order form, receipt, …) is a "layer", and each open layer has its own history entry
+   ({layer:1}, {layer:2}, …). Back moves to the entry below, and we close every layer above that level.
+   Closing with ✕ removes the entry again with history.go(-n).
+   Entries are ONLY pushed right after a tap (in a microtask, so "close cart + open order form" in one tap reuses the
+   entry). Chrome on Android marks an entry pushed without a tap (e.g. from inside popstate) as "skippable", and Back
+   then jumps straight out of the app. */
+const STK=[]; let depth=0, busy=false, queued=false;
 const CLOSERS={cart:()=>openCart(false), full:()=>closeFull(), modal:()=>closeModal(), order:()=>closeOrder(),
   receipt:()=>closeReceipt(), sales:()=>closeSales(), conv:()=>toggleConv(false), map:()=>setView('list'), cats:()=>setView('list')};
-function syncGuard(){ if(skipPop) return;
-  if(STK.length&&!guard){ history.pushState({layer:1},''); guard=true; }
-  else if(!STK.length&&guard){ guard=false; skipPop++; history.back(); } }
+function settle(){ if(busy) return;
+  while(depth<STK.length){ depth++; history.pushState({layer:depth},''); }
+  if(depth>STK.length){ const k=depth-STK.length; depth=STK.length; busy=true; history.go(-k); } }
+function syncGuard(){ if(queued) return; queued=true; queueMicrotask(()=>{ queued=false; settle(); }); }
 function lOpen(n){ if(!STK.includes(n)) STK.push(n); syncGuard(); }
 function lClose(n){ const i=STK.lastIndexOf(n); if(i>=0) STK.splice(i,1); syncGuard(); }
 if(history.state&&history.state.layer) history.replaceState(null,'');
 window.addEventListener('popstate',()=>{
-  if(skipPop){ skipPop--; syncGuard(); return; }
-  guard=false; const n=STK.pop(); if(n&&CLOSERS[n]) CLOSERS[n](); syncGuard();
+  if(busy){ busy=false; settle(); return; }            // our own history.go() finished
+  const lvl=(history.state&&history.state.layer)||0;    // Back (or Forward) pressed: keep only lvl layers open
+  depth=lvl;
+  while(STK.length>lvl){ const n=STK.pop(); if(CLOSERS[n]) CLOSERS[n](); }
+  settle();
 });
 
 /* ---------- โหมดร้าน: ปิดการขาย / ส่วนลด / พิมพ์ซ้ำ / สรุปการขาย show only on the shop's own devices ----------
