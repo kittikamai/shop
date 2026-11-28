@@ -33,6 +33,10 @@ window.APP_CONFIG = {
   // How long a customer's browser reuses downloaded data before asking again.
   CACHE_MINUTES: 5,
 
+  // Live prices: how often (seconds) an open page checks whether the Sheet has changed, and if so updates
+  // prices on screen without reloading (the cart stays). Needs the new Apps Script + setupTrigger. 0 = off.
+  LIVE_SECONDS: 60,
+
   // ใบเสร็จ (receipt) for the 58mm Bluetooth printer. Leave a line "" to leave it off the receipt.
   RECEIPT: {
     SHOP_NAME: "กิตติค้าไม้",

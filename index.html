@@ -26,11 +26,11 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#141a1d; --surface:#1d2529; --ink:#e7ecec; --muted:#97a4ab; --line:#2f3a3f;
   --accent:#f08436; --accent-ink:#1a1206; --group:#5ea9cc; --prod:#8d9aa1; --buy:#f08436; --query:#e7ecec;
-  --good:#5fbf86; --soft:#242e33; --brand-1:#f2f2f2; --brand-2:#f97316; --shadow:0 6px 24px rgba(0,0,0,.45); color-scheme:dark;}}
+  --good:#5fbf86; --soft:#242e33; --brand-1:#f2f2f2; --brand-2:#f97316; --shadow:0 6px 24px rgba(0,0,0,.45); color-scheme:dark; --oos-ink:#ff9b8f; --oos-bg:#3a1f1c;}}
 :root[data-theme="dark"]{
   --bg:#141a1d; --surface:#1d2529; --ink:#e7ecec; --muted:#97a4ab; --line:#2f3a3f;
   --accent:#f08436; --accent-ink:#1a1206; --group:#5ea9cc; --prod:#8d9aa1; --buy:#f08436; --query:#e7ecec;
-  --good:#5fbf86; --soft:#242e33; --brand-1:#f2f2f2; --brand-2:#f97316; --shadow:0 6px 24px rgba(0,0,0,.45); color-scheme:dark;}
+  --good:#5fbf86; --soft:#242e33; --brand-1:#f2f2f2; --brand-2:#f97316; --shadow:0 6px 24px rgba(0,0,0,.45); color-scheme:dark; --oos-ink:#ff9b8f; --oos-bg:#3a1f1c;}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -230,6 +230,9 @@ footer{background:var(--surface);border-top:1px solid var(--line);padding:10px 0
 .card .row{display:flex;justify-content:space-between;align-items:end;gap:8px;margin-top:4px}
 .price{font-family:var(--f-mono);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 .price small{font-family:var(--f-body);font-size:12px;color:var(--muted);font-weight:400}
+.oos{display:block;width:fit-content;margin-top:3px;padding:1px 7px;border-radius:6px;font-family:var(--f-body);font-size:12px;font-weight:600;line-height:1.5;color:var(--oos-ink,#b42318);background:var(--oos-bg,#fde8e6);white-space:nowrap}
+.mm .oos{display:inline-block;margin:0 2px 0 6px;vertical-align:1px}
+.mdet .oos{font-size:14px;margin-top:6px}
 .price.ask{font-family:var(--f-body);font-size:13.5px;color:var(--muted);font-weight:500}
 .add{border:0;background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:5px 11px;font-weight:600;font-size:13px;white-space:nowrap}
 .add.in{background:var(--good);color:#fff}
@@ -741,7 +744,7 @@ function buildFromRaw(raw){
     for(const x of String(r[5]||'').split(/\s*,\s+/).map(t=>t.trim()).filter(Boolean)){
       if(x==='ไม่แน่ใจ') continue; const i=resolve(x); if(i==null) m.push(x); else if(!b.includes(i)) b.push(i); }
     return {n:names[gi],c:String(r[1]||'').split('_')[0].replace(/^หมวด/,''),syn:r[2]||'',w:r[3]||'',d:r[4]||'',b,m}; });
-  const products=raw.products.map(([code,name,price,unit,gname,rate,dn])=>[String(code),String(name),+price||0,unit||'',idx.has(String(gname).trim())?idx.get(String(gname).trim()):-1,+rate||0,String(dn||'').trim()]);
+  const products=raw.products.map(([code,name,price,unit,gname,rate,dn,stk])=>[String(code),String(name),+price||0,unit||'',idx.has(String(gname).trim())?idx.get(String(gname).trim()):-1,+rate||0,String(dn||'').trim(),stk===''||stk==null||!isFinite(+stk)?null:+stk]);
   return {groups,products,updated:raw.updated};
 }
 let LOADED;
@@ -760,8 +763,12 @@ const G=DATA.groups.map((g,i)=>({...g,i,syns:g.syn?g.syn.split(/\s*,\s*/).filter
 G.forEach(g=>{g.nSyn=g.syns.map(norm);g.nN=norm(g.n);g.nW=norm(g.w);g.nD=norm(g.d)});
 /* name = display_name (customer-friendly) when the sheet has one, otherwise NAME. orig = NAME as typed in the shop system.
    Search looks at both: nName (display) and nAlt (original NAME, '' when the same). */
-const P=DATA.products.map(([code,name,price,unit,gi,rate,dn],i)=>{ const show=dn||name, alt=dn&&dn!==name?name:'';
-  return {i,code,name:show,orig:alt,price,unit,gi,rate:rate||0,nName:norm(show),nAlt:norm(alt),nCode:norm(code)}; });
+const P=DATA.products.map(([code,name,price,unit,gi,rate,dn,stk],i)=>{ const show=dn||name, alt=dn&&dn!==name?name:'';
+  return {i,code,name:show,orig:alt,price,unit,gi,rate:rate||0,stk,nName:norm(show),nAlt:norm(alt),nCode:norm(code)}; });
+/* STK_ONHAND from the sheet: 0 or less → หมดสต๊อก (still can be put in the cart, the shop confirms). null = not known → nothing shown */
+const OOS_TXT='หมดสต๊อก/ลองสอบถาม';
+const isOut=p=>p.stk!=null&&p.stk<=0;
+const stockHTML=p=>isOut(p)?`<span class="oos">${OOS_TXT}</span>`:'';
 /* Wood priced by volume: AMT = QTY2_RATE × qty × PRICE_3 (PRICE_3 = price per ลบ.ฟ.) */
 const r2=n=>Math.round(n*100)/100;
 const amt=(p,q)=>p.rate>0?r2(p.rate*q*p.price):r2(p.price*q);
@@ -1045,7 +1052,7 @@ function cardHTML(r){ const p=r.p, g=p.gi>=0?G[p.gi]:null, inC=cart[p.key];
       <div class="top"><span class="code">${esc(p.code)}</span>${relTag(r)}</div>
       <h4 title="${esc(p.name)}">${esc(p.name)}</h4>
       <div class="mid">${(()=>{const im=imgFor(p);return im?`<img class="thumb" loading="lazy" src="${esc(im.src)}" alt="" onerror="this.remove()">`:''})()}<div class="grp">${g?esc(g.n):''}<br><button class="view" data-view="${esc(p.key)}">${imgFor(p)?'ดูรูปสินค้า':'ดูรายละเอียด'}</button></div></div>
-      <div class="row"><div class="pr">${priceHTML(p)}</div>
+      <div class="row"><div class="pr">${priceHTML(p)}${stockHTML(p)}</div>
       <button class="add${inC?' in':''}" data-add="${esc(p.key)}">${inC?'✓ '+inC:'+ ตะกร้า'}</button></div></article>`; }
 $('#strip').addEventListener('click',e=>{
   const b=e.target.closest('[data-add]'); if(b){ addCart(b.dataset.add); return; }
@@ -1139,7 +1146,7 @@ function renderCart(){
   const items=$('#items');
   if(!codes.length){ items.innerHTML='<p class="none" style="padding:24px 0">ยังไม่มีสินค้าในตะกร้า กด "+ ตะกร้า" ที่การ์ดสินค้าด้านล่างเพื่อเพิ่ม</p>'; }
   else items.innerHTML=codes.map(c=>{const p=byCode.get(c),q=cart[c];
-    return `<div class="item"><div><div class="nm">${esc(p.name)}</div><div class="meta">${esc(p.code)} · ${p.price>0?'฿'+fmt(amt(p,1))+'/'+esc(p.unit||'หน่วย'):'สอบถามราคา'}</div></div>
+    return `<div class="item"><div><div class="nm">${esc(p.name)}</div><div class="meta">${esc(p.code)} · ${p.price>0?'฿'+fmt(amt(p,1))+'/'+esc(p.unit||'หน่วย'):'สอบถามราคา'}${stockHTML(p)}</div></div>
     <div class="lt">${p.price>0?'฿'+fmt(amt(p,q)):'—'}</div>
     <div class="qty"><button data-d="${esc(c)}" aria-label="ลดจำนวน">−</button><input id="q-${esc(c)}" data-q="${esc(c)}" value="${q}" inputmode="numeric" aria-label="จำนวน"><button data-i="${esc(c)}" aria-label="เพิ่มจำนวน">+</button></div>
     <button class="rm" data-r="${esc(c)}">ลบ</button></div>`}).join('');
@@ -1216,7 +1223,7 @@ function openModal(code){ mCode=code; const p=byCode.get(code), g=p.gi>=0?G[p.gi
     (k>0?`<button class="mnav l" data-m="${k-1}" aria-label="สินค้าก่อนหน้า">‹</button>`:'')+(k>=0&&k<list.length-1?`<button class="mnav r" data-m="${k+1}" aria-label="สินค้าถัดไป">›</button>`:'');
   const inC=cart[code];
   $('#mdet').innerHTML=`<span class="code">${esc(p.code)}</span><h3>${esc(p.name)}</h3>${p.orig?`<div class="orig">ชื่อในระบบ: ${esc(p.orig)}</div>`:''}
-    <div class="pr">${priceHTML(p)}</div>
+    <div class="pr">${priceHTML(p)}${stockHTML(p)}</div>
     <dl>${g?`<dt>กลุ่ม</dt><dd>${esc(g.n)}</dd>`:''}${g&&g.w?`<dt>ใช้สำหรับ</dt><dd>${esc(g.w)}</dd>`:''}${g&&g.d?`<dt>รายละเอียด</dt><dd>${esc(g.d)}</dd>`:''}
     ${g&&g.b.length?`<dt>ซื้อคู่กัน</dt><dd>${g.b.map(bi=>esc(G[bi].n)).join(', ')}</dd>`:''}</dl>
     <div class="acts"><button class="primary" id="madd">${inC?'✓ ในตะกร้า '+inC+' · เพิ่มอีก':'+ ใส่ตะกร้า'}</button>${g?'<button class="ghost" id="mgrp">ดูในกราฟ</button>':''}</div>`;
@@ -1674,7 +1681,7 @@ function setView(v){
 function decCart(code){ if(!cart[code]) return; cart[code]--; if(cart[code]<=0) delete cart[code]; saveCart(); renderCart(); renderStrip(); }
 function rowHTML(r){ const p=r.p, q=cart[p.key]||0, im=imgFor(p), g=p.gi>=0?G[p.gi]:null;
   return `<div class="mrow${p.key===hlCode?' hl':''}" data-code="${esc(p.key)}">${im?`<img class="mthumb" loading="lazy" src="${esc(im.src)}" alt="" onerror="this.remove()">`:''}
-    <div class="mi"><div class="mn">${esc(p.name)}</div><div class="mm">${priceHTML(p)}${g?' · '+esc(g.n):''}</div></div>
+    <div class="mi"><div class="mn">${esc(p.name)}</div><div class="mm">${priceHTML(p)}${stockHTML(p)}${g?' · '+esc(g.n):''}</div></div>
     ${q?`<div class="mstep"><button data-dec="${esc(p.key)}" aria-label="ลดจำนวน ${esc(p.name)}">−</button><span>${fmt(q)}</span><button data-add="${esc(p.key)}" aria-label="เพิ่มจำนวน ${esc(p.name)}">+</button></div>`
        :`<button class="madd" data-add="${esc(p.key)}" aria-label="ใส่ตะกร้า ${esc(p.name)}">+</button>`}</div>`; }
 function renderMChips(){
@@ -1831,8 +1838,74 @@ $('#clear').onclick=()=>{$('#q').value='';run('');$('#q').focus()};
 document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{$('#q').value=c.dataset.q;run(c.dataset.q)});
 $('#fit').onclick=()=>fit();
 window.addEventListener('resize',()=>fit(0));
+/* ---------- live prices: when the Google Sheet changes, update prices on screen without reloading ----------
+   Every LIVE_SECONDS (and when the customer comes back to the tab) the app asks the Apps Script for the data's
+   version only (?v=1, a few bytes). When it has changed, the new data is downloaded and applied in place.
+   The cart, ส่วนลด, the search and what is open on screen stay as they are; only prices, names and texts change.
+   If products were added, removed or moved to another group, the page reloads itself once nothing is open
+   (the cart is kept: it is saved in this browser). Needs the Apps Script with ?v=1 (see setupTrigger in Code.gs). */
+const LIVE_MS=Math.max(15,+(CFG.LIVE_SECONDS==null?60:CFG.LIVE_SECONDS)||0)*1000, LIVE_ON=!!(CFG.DATA_URL&&LOADED.raw.ver&&+(CFG.LIVE_SECONDS==null?60:CFG.LIVE_SECONDS)>0);
+const RELOAD_Q='shop-reload-q';
+let curVer=LOADED.raw.ver||'', liveBusy=false, liveLast=0, pending=null, pendTimer=0;
+const busyNow=()=>!$('#od').hidden||!!RS;              // typing an order, or a receipt on screen: wait
+const idleNow=()=>!busyNow()&&!STK.length&&document.activeElement!==$('#q');
+function sameShape(D){
+  if(D.products.length!==P.length||D.groups.length!==G.length) return false;
+  for(let i=0;i<G.length;i++) if(D.groups[i].n!==G[i].n||D.groups[i].c!==G[i].c) return false;
+  for(let i=0;i<P.length;i++){ const x=D.products[i]; if(x[0]!==P[i].code||x[4]!==P[i].gi) return false; }
+  return true;
+}
+function applyData(raw){
+  const D=buildFromRaw(raw);
+  if(!sameShape(D)){ pending=raw; if(idleNow()){ try{ sessionStorage.setItem(RELOAD_Q,$('#q').value); }catch(e){} location.reload(); } else waitIdle(); return; }
+  if(busyNow()){ pending=raw; waitIdle(); return; }
+  pending=null;
+  const inCart=new Set(Object.keys(cart)); let cartChanged=false;
+  D.products.forEach(([code,name,price,unit,gi,rate,dn,stk],i)=>{ const p=P[i], show=dn||name, alt=dn&&dn!==name?name:'';
+    if(inCart.has(p.key)&&(p.price!==price||p.rate!==(rate||0))) cartChanged=true;
+    Object.assign(p,{name:show,orig:alt,price,unit,rate:rate||0,stk,nName:norm(show),nAlt:norm(alt)}); });
+  D.groups.forEach((g,i)=>{ const o=G[i];
+    Object.assign(o,{syn:g.syn,w:g.w,d:g.d,b:g.b,m:g.m,syns:g.syn?g.syn.split(/\s*,\s*/).filter(Boolean):[],nAll:null});
+    o.nSyn=o.syns.map(norm); o.nW=norm(o.w); o.nD=norm(o.d); });
+  G.forEach(g=>g.prods.sort((a,b)=>(b.price>0)-(a.price>0)||a.name.localeCompare(b.name,'th')));
+  fuseG=fuseP=null; delete $('#mcats').dataset.done;
+  { const t=raw.updated?new Date(raw.updated):null, u=$('#upd');
+    if(t&&!isNaN(t)){ u.textContent='ข้อมูล ณ '+t.toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'}); u.classList.remove('off'); document.body.classList.remove('dataoff'); } }
+  if(R){ const r=search(R.q); if(r){ R=r; if(focus!=null&&focus>=G.length) focus=null; } }
+  renderInfo(); renderStrip(); renderCart();
+  if(view==='cats') renderCats();
+  if(mCode&&!$('#modal').hidden&&byCode.has(mCode)) openModal(mCode);
+  if(cartChanged) toast('ราคาสินค้าในตะกร้าอัปเดตแล้ว');
+}
+function waitIdle(){ clearTimeout(pendTimer); pendTimer=setTimeout(()=>{ if(pending) applyData(pending); },3000); }
+async function checkLive(force){
+  if(!LIVE_ON||liveBusy||document.visibilityState!=='visible'||navigator.onLine===false) return;
+  if(!force&&Date.now()-liveLast<LIVE_MS-1000) return;
+  liveBusy=true; liveLast=Date.now();
+  try{
+    const r=await fetch(CFG.DATA_URL+(CFG.DATA_URL.includes('?')?'&':'?')+'v=1',{cache:'no-store'});
+    const j=r.ok?await r.json():null;
+    if(!j||!j.ver||j.ver===curVer) return;
+    const d=await getJSON(CFG.DATA_URL,{cache:'no-store'});
+    try{ localStorage.setItem(LS,JSON.stringify({t:Date.now(),d})); }catch(e){}
+    curVer=d.ver||j.ver; applyData(d);
+  }catch(e){ console.warn('Live update failed:',e); }
+  finally{ liveBusy=false; }
+}
+if(LIVE_ON){
+  setInterval(()=>checkLive(),LIVE_MS);
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkLive(Date.now()-liveLast>15000); });
+  window.addEventListener('online',()=>checkLive(true));
+  /* data just downloaded → next check in LIVE_SECONDS; data from this browser's copy (up to CACHE_MINUTES old) → check now */
+  let fresh=false; try{ fresh=Date.now()-JSON.parse(localStorage.getItem(LS)).t<10000; }catch(e){}
+  setTimeout(()=>checkLive(true),fresh?LIVE_MS:3000);
+}
+window.__liveCheck=()=>checkLive(true);
+
 renderCart();
 run('');
+{ let q=''; try{ q=sessionStorage.getItem(RELOAD_Q)||''; sessionStorage.removeItem(RELOAD_Q); }catch(e){}
+  if(q){ $('#q').value=q; run(q); } }
 if(shopMsg) setTimeout(()=>toast(shopMsg),400);
 })();
 </script>

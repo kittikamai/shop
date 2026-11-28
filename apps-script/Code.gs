@@ -14,7 +14,11 @@
  *        Execute as: Me      Who has access: Anyone
  *      Copy the URL ending in /exec into config.js on GitHub.
  *
- * After editing the sheet, customers see the change within CACHE_SECONDS.
+ *   4. Run setupTrigger once (allow access when Google asks). From then on, every
+ *      edit in the sheet updates the price on customers' screens within about a minute
+ *      (LIVE_SECONDS in config.js), without reloading the page or emptying the cart.
+ *
+ * Without setupTrigger, customers see the change within CACHE_SECONDS.
  * Run clearCache to make it show immediately.
  */
 
@@ -23,10 +27,12 @@ const PRODUCT_SHEET = 'สินค้า';
 const GROUP_SHEET = 'กลุ่ม';
 const CHUNK = 30000;                // CacheService allows max 100 KB per value
 
-function doGet() {
+function doGet(e) {
   let body;
   try {
-    body = getData_();
+    // ?v=1 → only the version of the data ({"ver":"..."}, a few bytes). The app asks this every minute
+    // and downloads the full data only when the version has changed.
+    body = (e && e.parameter && e.parameter.v) ? JSON.stringify({ ver: getVer_() }) : getData_();
   } catch (err) {
     body = JSON.stringify({ error: String(err && err.message || err) });
   }
@@ -42,13 +48,29 @@ function getData_() {
     const parts = cache.getAll(keys);
     if (keys.every(k => parts[k] != null)) return keys.map(k => parts[k]).join('');
   }
-  const json = JSON.stringify(buildData_());
+  const data = buildData_();
+  // ver = fingerprint of the products and groups: it changes only when something customers see has changed
+  const ver = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
+    JSON.stringify([data.groups, data.products]), Utilities.Charset.UTF_8)).slice(0, 16);
+  data.ver = ver;
+  const json = JSON.stringify(data);
+  cache.put('data_ver', ver, CACHE_SECONDS);   // kept on its own, so the version check stays cheap even if the data is too big to cache
   try {
     const items = { data_n: String(Math.ceil(json.length / CHUNK)) };
     for (let i = 0; i * CHUNK < json.length; i++) items['data_' + i] = json.substr(i * CHUNK, CHUNK);
     cache.putAll(items, CACHE_SECONDS);
   } catch (err) { /* too big to cache: still return fresh data */ }
   return json;
+}
+
+/** Version of the current data. Cheap while cached; otherwise reads the sheet once to work it out. */
+function getVer_() {
+  const cache = CacheService.getScriptCache();
+  const v = cache.get('data_ver');
+  if (v) return v;
+  clearCache();                       // make sure the data is rebuilt, so data and version match
+  getData_();
+  return cache.get('data_ver') || '';
 }
 
 function buildData_() {
@@ -83,7 +105,9 @@ function buildData_() {
       s(r['กลุ่ม']),
       Math.max(0, num(r['QTY2_RATE'])),
       // display_name: the customer-friendly name. Sent only when it differs from NAME, to keep the data small.
-      (s(r['display_name']) && s(r['display_name']) !== s(r['NAME'])) ? s(r['display_name']) : ''
+      (s(r['display_name']) && s(r['display_name']) !== s(r['NAME'])) ? s(r['display_name']) : '',
+      // STK_ONHAND: stock on hand. 0 (or less) → the app shows "หมดสต๊อก/ลองสอบถาม". Empty cell or no column → nothing shown.
+      s(r['STK_ONHAND']) === '' ? '' : num(r['STK_ONHAND'])
     ]);
 
   return { v: 2, updated: new Date().toISOString(), groups: groups, products: products };
@@ -93,9 +117,32 @@ function buildData_() {
 function clearCache() {
   const cache = CacheService.getScriptCache();
   const n = Number(cache.get('data_n') || 0);
-  const keys = ['data_n'];
+  const keys = ['data_n', 'data_ver'];
   for (let i = 0; i < n; i++) keys.push('data_' + i);
   cache.removeAll(keys);
+}
+
+/* ------------------------------------------------------------------------
+ * Live prices: run setupTrigger ONCE (▶ Run, then allow access). After that, any change in the sheet
+ * (typing, pasting, adding or deleting rows) clears the cache, so customers' open pages pick up the new
+ * prices at their next check (LIVE_SECONDS in config.js). Running it again is safe: it replaces the old trigger.
+ * Changes made by formulas only (e.g. IMPORTRANGE) or by other scripts do not fire it; those still show
+ * within CACHE_SECONDS.
+ * ------------------------------------------------------------------------ */
+function setupTrigger() {
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (!id) throw new Error('SHEET_ID is not set in Script properties');
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'onSheetChange')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('onSheetChange').forSpreadsheet(id).onChange().create();
+  clearCache();
+  Logger.log('OK: sheet changes now update the app within about a minute.');
+}
+
+/** Called by the trigger from setupTrigger on every change in the sheet. */
+function onSheetChange(e) {
+  clearCache();
 }
 
 /* ------------------------------------------------------------------------
