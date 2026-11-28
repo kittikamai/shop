@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>ค้นหาสินค้า</title>
 <link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
 <link rel="icon" href="assets/logo-mark-32.png" sizes="32x32">
@@ -385,6 +385,60 @@ body.cart-open .drawer{transform:none}
   .tabs,.strip{padding-left:14px;padding-right:14px}
   .nav{display:none}
 }
+/* ---------- phone layout: results listed under the search box, bottom menu (ค้นหา / หมวดหมู่ / แผนผัง / ตะกร้า) ---------- */
+.mlist,.mcats,.bnav,#cartback{display:none}
+body:not(.shop) .shoponly{display:none!important}
+@media (max-width:720px){
+  body{grid-template-rows:auto 1fr auto auto}
+  #cartbtn{display:none}
+  body.v-list .mlist{display:flex}
+  body.v-cats .mcats{display:block}
+  body:not(.v-map) #graph,body:not(.v-map) .tools,body:not(.v-map) .info,body:not(.v-map) .conv,body:not(.v-map) .empty,body:not(.v-map) footer{display:none!important}
+  .mlist{position:absolute;inset:0;flex-direction:column;background:var(--bg);z-index:1}
+  .mtop{background:var(--surface);border-bottom:1px solid var(--line);padding:8px 12px;display:grid;gap:8px}
+  .mtabs{display:flex;gap:4px}
+  .mchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
+  .mchips::-webkit-scrollbar{display:none}
+  .mchip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 12px;font-size:13.5px;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+  .mchip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+  .mchips.buy .mchip[aria-pressed="true"]{background:var(--buy);border-color:var(--buy);color:#fff}
+  .mchip .c{font-family:var(--f-mono);font-size:11.5px;opacity:.75;margin-left:5px}
+  .mrows{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 10px 16px;display:grid;gap:8px;align-content:start}
+  .mrow{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 10px;cursor:pointer;min-width:0}
+  .mrow.hl{border-color:var(--accent)}
+  .mthumb{width:52px;height:52px;flex:0 0 52px;border-radius:9px;object-fit:cover;background:var(--soft)}
+  .mi{flex:1;min-width:0}
+  .mn{font-weight:600;font-size:14.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mm{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mm .price{font-size:14.5px;color:var(--ink)}
+  .madd{flex:0 0 auto;width:46px;height:42px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:24px;line-height:1}
+  .mstep{flex:0 0 auto;display:flex;align-items:center;border:1.5px solid var(--good);border-radius:10px;height:42px}
+  .mstep button{width:36px;height:40px;border:0;background:none;font-size:20px;color:var(--good);line-height:1}
+  .mstep span{min-width:22px;text-align:center;font-family:var(--f-mono);font-weight:600}
+  .mhint{color:var(--muted);text-align:center;padding:32px 18px;font-size:14px;line-height:1.6}
+  .mhint b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+  .mmore{border:1px dashed var(--line);background:none;border-radius:12px;padding:12px;color:var(--muted)}
+  .mcats{position:absolute;inset:0;overflow-y:auto;background:var(--bg);padding:6px 12px 20px;z-index:1}
+  .mcat{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:8px;overflow:hidden}
+  .mcat summary{padding:13px 14px;font-weight:600;font-size:15px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none}
+  .mcat summary::-webkit-details-marker{display:none}
+  .mcat summary::after{content:"›";font-size:20px;color:var(--muted);transition:transform .2s}
+  .mcat[open] summary::after{transform:rotate(90deg)}
+  .mcat summary .c,.mg .c{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-weight:500;margin-left:auto;margin-right:10px}
+  .mcat .gl{display:grid;border-top:1px solid var(--line)}
+  .mg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--soft);padding:11px 14px;font-size:14.5px}
+  .mg .c{margin-right:0}
+  .bnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border-top:1px solid var(--line);z-index:3;padding-bottom:env(safe-area-inset-bottom)}
+  body.searching .bnav{display:none}
+  .bnav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;font-size:12px;color:var(--muted);position:relative}
+  .bnav button[aria-current="page"]{color:var(--brand-2);font-weight:700}
+  .bnav .badge{position:absolute;top:5px;left:calc(50% + 4px);background:var(--accent);color:var(--accent-ink);border-radius:99px;font-size:11px;font-family:var(--f-mono);padding:0 5px;min-width:18px;line-height:17px;text-align:center}
+  .bnav .badge:empty,.bnav .badge.zero{display:none}
+  .toast{bottom:76px}
+  #cartback{display:grid;place-items:center}
+  #close{display:none}
+  .drawer header{justify-content:flex-start;gap:6px;padding:10px 12px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -421,6 +475,14 @@ body.cart-open .drawer{transform:none}
 </header>
 
 <main>
+  <section class="mlist" id="mlist" aria-label="รายการสินค้า">
+    <div class="mtop" id="mtop" hidden>
+      <div class="mtabs" role="tablist"><button class="tab" role="tab" id="m-res" aria-selected="true">ผลการค้นหา<span class="n" id="mn-res">0</span></button><button class="tab buyt" role="tab" id="m-buy" aria-selected="false">ซื้อคู่กัน<span class="n" id="mn-buy">0</span></button></div>
+      <div class="mchips" id="mchips"></div>
+    </div>
+    <div class="mrows" id="mrows"></div>
+  </section>
+  <section class="mcats" id="mcats" aria-label="หมวดหมู่สินค้า"></section>
   <svg id="graph" role="img" aria-label="กราฟแสดงกลุ่มสินค้า สินค้า และสินค้าที่ซื้อคู่กัน"></svg>
   <div class="legend" aria-hidden="true">
     <span><i class="dot" style="background:var(--query)"></i>คำค้นหา</span>
@@ -456,6 +518,13 @@ body.cart-open .drawer{transform:none}
   <div class="strip" id="strip"></div>
 </footer>
 
+<nav class="bnav" id="bnav" aria-label="เมนูหลัก">
+  <button data-v="list" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>ค้นหา</button>
+  <button data-v="cats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>หมวดหมู่</button>
+  <button data-v="map"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11 15.7 7M8.3 13l7.4 4"/></svg>แผนผัง</button>
+  <button data-v="cart" aria-label="ตะกร้าสินค้า"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg><span class="badge zero" id="nbadge">0</span>ตะกร้า</button>
+</nav>
+
 <section class="fs" id="fs" hidden role="dialog" aria-modal="true" aria-labelledby="fsq">
   <div class="fshead">
     <button class="back" id="fsclose" aria-label="กลับไปหน้าค้นหา"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg><span>กลับ</span></button>
@@ -475,7 +544,7 @@ body.cart-open .drawer{transform:none}
 </section>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="ตะกร้าสินค้า">
-  <header><h2>ตะกร้าสินค้า</h2><button class="x" id="close" aria-label="ปิดตะกร้า">✕</button></header>
+  <header><button class="x" id="cartback" aria-label="กลับไปเลือกสินค้า"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg></button><h2>ตะกร้าสินค้า</h2><button class="x" id="close" aria-label="ปิดตะกร้า">✕</button></header>
   <div class="items" id="items"></div>
   <div class="tot" id="tot"></div>
 </aside>
@@ -675,6 +744,34 @@ function search(raw){
 
 /* ---------- state ---------- */
 let R=null, focusAuto=false, focus=null, tab='res', hlCode=null, shown=120;
+
+/* ---------- Back button (Android / browser): closes the open window instead of leaving the app ----------
+   Every window (cart, product, order form, receipt, …) is a "layer". While any layer is open there is one extra
+   history entry; Back removes it, and we close the top layer. Closing with ✕ removes the entry again. */
+const STK=[]; let guard=false, skipPop=0;
+const CLOSERS={cart:()=>openCart(false), full:()=>closeFull(), modal:()=>closeModal(), order:()=>closeOrder(),
+  receipt:()=>closeReceipt(), sales:()=>closeSales(), conv:()=>toggleConv(false), map:()=>setView('list'), cats:()=>setView('list')};
+function syncGuard(){ if(skipPop) return;
+  if(STK.length&&!guard){ history.pushState({layer:1},''); guard=true; }
+  else if(!STK.length&&guard){ guard=false; skipPop++; history.back(); } }
+function lOpen(n){ if(!STK.includes(n)) STK.push(n); syncGuard(); }
+function lClose(n){ const i=STK.lastIndexOf(n); if(i>=0) STK.splice(i,1); syncGuard(); }
+if(history.state&&history.state.layer) history.replaceState(null,'');
+window.addEventListener('popstate',()=>{
+  if(skipPop){ skipPop--; syncGuard(); return; }
+  guard=false; const n=STK.pop(); if(n&&CLOSERS[n]) CLOSERS[n](); syncGuard();
+});
+
+/* ---------- โหมดร้าน: ปิดการขาย / ส่วนลด / พิมพ์ซ้ำ / สรุปการขาย show only on the shop's own devices ----------
+   Turn on once per phone/computer by opening the shop link with ?shop=1 at the end (turn off: ?shop=0). */
+const SHOP_LS='shop-mode-v1';
+let shopMsg='';
+{ const u=new URL(location.href), v=u.searchParams.get('shop');
+  if(v!=null){ try{ if(v==='1') localStorage.setItem(SHOP_LS,'1'); else localStorage.removeItem(SHOP_LS); }catch(e){}
+    shopMsg=v==='1'?'เปิดโหมดร้านแล้ว: แสดงปุ่มปิดการขายในตะกร้า':'ปิดโหมดร้านแล้ว';
+    u.searchParams.delete('shop'); history.replaceState(null,'',u.pathname+u.search+u.hash); } }
+const SHOP=(()=>{ try{ return localStorage.getItem(SHOP_LS)==='1'; }catch(e){ return false; } })();
+document.body.classList.toggle('shop',SHOP);
 let cart={}; try{cart=JSON.parse(localStorage.getItem('cart-v2')||'{}')}catch(e){}
 const saveCart=()=>{try{localStorage.setItem('cart-v2',JSON.stringify(cart))}catch(e){}};
 /* ส่วนลด: typed in the cart as baht ("50") or percent ("5%"); kept with the cart until it is cleared */
@@ -695,14 +792,15 @@ const gLinks=root.append('g'), gNodes=root.append('g');
 const zoom=d3.zoom().scaleExtent([.3,3]).on('zoom',e=>root.attr('transform',e.transform));
 svg.call(zoom).on('dblclick.zoom',null);
 let nodes=[],links=[],nodeById=new Map();
-const sim=d3.forceSimulation().force('charge',d3.forceManyBody().strength(d=>d.t==='p'?-120:-600))
+const isPhone=()=>window.matchMedia('(max-width:720px)').matches;
+const sim=d3.forceSimulation().force('charge',d3.forceManyBody().strength(d=>d.t==='p'?-120:(isPhone()?-900:-600)))
   .force('link',d3.forceLink().id(d=>d.id).distance(l=>l.k==='qg'?190:l.k==='buy'?170:70).strength(l=>l.k==='buy'?.35:.8))
-  .force('collide',d3.forceCollide().radius(d=>d.r+(d.t==='p'?18:34)))
+  .force('collide',d3.forceCollide().radius(d=>d.r+(d.t==='p'?18:(isPhone()?58:34))))
   .force('x',d3.forceX(0).strength(.04)).force('y',d3.forceY(0).strength(.06))
   .on('tick',ticked);
 
 function size(){const b=svg.node().getBoundingClientRect();return [b.width,b.height]}
-function fit(dur=600){ if(!nodes.length) return; const [w,h]=size();
+function fit(dur=600){ if(!nodes.length) return; const [w,h]=size(); if(!w||!h||nodes.some(n=>!isFinite(n.x)||!isFinite(n.y))) return;   /* hidden (phone list view) or not placed yet */
   const xs=nodes.map(n=>n.x),ys=nodes.map(n=>n.y);
   const x0=Math.min(...xs)-90,x1=Math.max(...xs)+90,y0=Math.min(...ys)-50,y1=Math.max(...ys)+50;
   const k=Math.min(1.6,Math.max(.35,Math.min(w/(x1-x0),h/(y1-y0))));
@@ -713,24 +811,24 @@ function build(){
   const old=nodeById; nodeById=new Map(); nodes=[]; links=[];
   const add=(n)=>{ const o=old.get(n.id); if(o){n.x=o.x;n.y=o.y;n.vx=o.vx;n.vy=o.vy} nodes.push(n); nodeById.set(n.id,n); return n;};
   if(!R||!R.res.length){ render(); return; }
-  add({id:'q',t:'q',label:cut(R.q,16),r:30,fx:0,fy:0});
-  const top=R.groups.slice(0,7);
+  add({id:'q',t:'q',label:cut(R.q,isPhone()?10:16),r:30,fx:0,fy:0});
+  const LBL=isPhone()?14:22, top=R.groups.slice(0,isPhone()?5:7);
   if(focus!=null && !top.some(x=>x.g.i===focus)){ const f=R.groups.find(x=>x.g.i===focus); top.push(f||{g:G[focus],s:0,n:G[focus].prods.length,ext:true}); }
   const hit=new Set(R.res.map(r=>r.p.i));
   top.forEach((x,k)=>{ const g=x.g, isF=g.i===focus;
     const gid='g'+g.i;
-    if(!x.ext) { add({id:gid,t:'g',gi:g.i,label:cut(g.n,22),r:isF?24:16+Math.min(8,x.n/6),cnt:g.prods.length}); links.push({source:'q',target:gid,k:'qg'}); }
-    else { add({id:gid,t:'b',gi:g.i,label:cut(g.n,22),r:20,cnt:g.prods.length});
+    if(!x.ext) { add({id:gid,t:'g',gi:g.i,label:cut(g.n,LBL),r:isF?24:16+Math.min(8,x.n/6),cnt:g.prods.length}); links.push({source:'q',target:gid,k:'qg'}); }
+    else { add({id:gid,t:'b',gi:g.i,label:cut(g.n,LBL),r:20,cnt:g.prods.length});
       const par=top.find(y=>!y.ext&&y.g.b.includes(g.i)); links.push(par?{source:'g'+par.g.i,target:gid,k:'buy'}:{source:'q',target:gid,k:'qg'}); }
-    const lim=isF?8:(k<3?5:3);
+    const lim=isPhone()?(isF?6:3):(isF?8:(k<3?5:3));
     const ps=g.prods.filter(p=>hit.has(p.i)).slice(0,lim);
     if(ps.length<lim) for(const p of g.prods){ if(ps.length>=lim) break; if(!ps.includes(p)) ps.push(p); }
     ps.forEach(p=>{ const pid='p'+p.i; add({id:pid,t:'p',pi:p.i,gi:g.i,label:cut(p.name,20),r:7}); links.push({source:gid,target:pid,k:'gp'}); });
   });
   // buy-together nodes for focused group
   const fg=focus!=null?G[focus]:null;
-  if(fg) fg.b.slice(0,8).forEach(bi=>{ const id='g'+bi;
-    if(!nodeById.has(id)) add({id,t:'b',gi:bi,label:cut(G[bi].n,22),r:15,cnt:G[bi].prods.length});
+  if(fg) fg.b.slice(0,isPhone()?4:8).forEach(bi=>{ const id='g'+bi;
+    if(!nodeById.has(id)) add({id,t:'b',gi:bi,label:cut(G[bi].n,LBL||22),r:15,cnt:G[bi].prods.length});
     links.push({source:'g'+fg.i,target:id,k:'buy'}); });
   render();
 }
@@ -750,7 +848,7 @@ function render(){
   const M=E.merge(N);
   M.attr('class',d=>'node '+d.t+((d.gi===focus&&d.t!=='p')?' sel':'')+(d.pi!=null&&P[d.pi].key===hlCode?' hl':''));
   M.select('circle').attr('r',d=>d.r);
-  M.select('text.lbl').text(d=>d.t==='p'&&d.gi!==focus?'':d.label)
+  M.select('text.lbl').text(d=>d.t==='p'&&(d.gi!==focus||(isPhone()&&P[d.pi].key!==hlCode))?'':d.label)
     .attr('text-anchor',d=>d.t==='q'?'middle':'start').attr('dy',d=>d.t==='q'?'.35em':'.35em')
     .attr('x',d=>d.t==='q'?0:d.r+5).attr('font-size',d=>d.t==='p'?11.5:d.t==='q'?13:13.5).attr('font-weight',d=>d.t==='p'?400:600);
   M.select('text.cnt').text(d=>(d.t==='g'||d.t==='b')&&d.r>=15?(d.cnt>99?'99+':d.cnt):'');
@@ -768,7 +866,7 @@ function onNode(d){
   setFocus(d.gi);
 }
 function setFocus(gi,resetHl=true){
-  focus=gi; focusAuto=false; if(resetHl) hlCode=null; shown=120;
+  focus=gi; focusAuto=false; if(resetHl) hlCode=null; shown=120; mShown=60; $('#mrows').scrollTop=0;
   if(tab==='buy' && gi==null) tab='res';
   build(); renderInfo(); renderStrip();
 }
@@ -830,7 +928,7 @@ function renderTabs(){
   else f.hidden=true;
 }
 function renderStrip(){
-  renderTabs();
+  renderTabs(); renderPhone();
   if(!$('#fs').hidden) renderFull();
   const list=currentList(), el=$('#strip');
   if(!R){ el.innerHTML='<div class="none">พิมพ์คำค้นหาด้านบนเพื่อดูสินค้า</div>'; return; }
@@ -912,8 +1010,8 @@ $('#fsgroups').addEventListener('click',e=>{
   else setFocus(gi);              // keeps the graph and bottom strip on the same group
   $('#fsgrid').scrollTop=0; showActiveChip();
 });
-function openFull(){ fsShown=60; fsBuyG=null; $('#fs').hidden=false; renderFull(); $('#fsgrid').scrollTop=0; showActiveChip(); $('#fsclose').focus(); }
-function closeFull(){ $('#fs').hidden=true; $('#fsfilter').value=''; }
+function openFull(){ fsShown=60; fsBuyG=null; $('#fs').hidden=false; lOpen('full'); renderFull(); $('#fsgrid').scrollTop=0; showActiveChip(); $('#fsclose').focus(); }
+function closeFull(){ $('#fs').hidden=true; $('#fsfilter').value=''; lClose('full'); }
 $('#fsclose').onclick=closeFull;
 $('#fscart').onclick=()=>openCart(true);
 $('#fs-res').onclick=()=>{tab='res';shown=120;fsShown=60;renderStrip();showActiveChip()};
@@ -935,7 +1033,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 function addCart(code){ cart[code]=(cart[code]||0)+1; saveCart(); renderCart(); renderStrip(); toast('เพิ่ม '+cut(byCode.get(code).name,30)+' ลงตะกร้าแล้ว'); }
 function renderCart(){
   const codes=Object.keys(cart).filter(c=>byCode.has(c)&&cart[c]>0);
-  $('#badge').textContent=$('#fsbadge').textContent=codes.reduce((a,c)=>a+cart[c],0);
+  $('#badge').textContent=$('#fsbadge').textContent=$('#nbadge').textContent=codes.reduce((a,c)=>a+cart[c],0); $('#nbadge').classList.toggle('zero',!codes.length);
   const items=$('#items');
   if(!codes.length){ items.innerHTML='<p class="none" style="padding:24px 0">ยังไม่มีสินค้าในตะกร้า กด "+ ตะกร้า" ที่การ์ดสินค้าด้านล่างเพื่อเพิ่ม</p>'; }
   else items.innerHTML=codes.map(c=>{const p=byCode.get(c),q=cart[c];
@@ -944,13 +1042,13 @@ function renderCart(){
     <div class="qty"><button data-d="${esc(c)}" aria-label="ลดจำนวน">−</button><input id="q-${esc(c)}" data-q="${esc(c)}" value="${q}" inputmode="numeric" aria-label="จำนวน"><button data-i="${esc(c)}" aria-label="เพิ่มจำนวน">+</button></div>
     <button class="rm" data-r="${esc(c)}">ลบ</button></div>`}).join('');
   const sub=r2(codes.reduce((a,c)=>a+amt(byCode.get(c),cart[c]),0)), ask=codes.filter(c=>!(byCode.get(c).price>0)).length;
-  $('#tot').innerHTML=`<label class="disc"><span>ส่วนลด</span><input id="disc" inputmode="decimal" autocomplete="off" value="${esc(discTxt)}"${codes.length?'':' disabled'}></label>
+  $('#tot').innerHTML=`<label class="disc shoponly"><span>ส่วนลด</span><input id="disc" inputmode="decimal" autocomplete="off" value="${esc(discTxt)}"${codes.length?'':' disabled'}></label>
    <div id="sumbox"></div>
-   <div class="acts"><button class="ghost" id="clr"${codes.length?'':' disabled'}>ล้างตะกร้า</button><button class="ghost" id="copy"${codes.length?'':' disabled'}>คัดลอกรายการ</button>${lastReceipt()?`<button class="ghost" id="rprt" title="พิมพ์ซ้ำใบล่าสุด ${esc(lastReceipt().d.no)}">พิมพ์ซ้ำ</button>`:''}</div>
+   <div class="acts"><button class="ghost" id="clr"${codes.length?'':' disabled'}>ล้างตะกร้า</button><button class="ghost" id="copy"${codes.length?'':' disabled'}>คัดลอกรายการ</button>${lastReceipt()?`<button class="ghost shoponly" id="rprt" title="พิมพ์ซ้ำใบล่าสุด ${esc(lastReceipt().d.no)}">พิมพ์ซ้ำ</button>`:''}</div>
    ${ORDER_ON?`<button class="primary wide order" id="ordbtn"${codes.length?'':' disabled'}>สั่งซื้อออนไลน์</button>`:''}
-   <button class="primary wide" id="prt"${codes.length?'':' disabled'}>ปิดการขาย</button>
+   <button class="primary wide shoponly" id="prt"${codes.length?'':' disabled'}>ปิดการขาย</button>
    ${ORDER_ON&&myOrders().length?`<a class="myorders" href="order.html">คำสั่งซื้อของฉัน (${myOrders().length})</a>`:''}
-   <button class="reprint" id="sales">สรุปการขาย (PDF)</button>
+   <button class="reprint shoponly" id="sales">สรุปการขาย (PDF)</button>
 `;
   if($('#ordbtn')) $('#ordbtn').onclick=openOrder;
   $('#sales').onclick=openSales;
@@ -969,8 +1067,8 @@ $('#items').addEventListener('click',e=>{const t=e.target.dataset;
   if(t.i){cart[t.i]++} else if(t.d){cart[t.d]=Math.max(0,cart[t.d]-1); if(!cart[t.d]) delete cart[t.d]} else if(t.r){delete cart[t.r]} else return;
   saveCart();renderCart();renderStrip();});
 $('#items').addEventListener('change',e=>{const c=e.target.dataset.q; if(!c) return; const v=Math.max(0,parseInt(e.target.value)||0); if(v) cart[c]=v; else delete cart[c]; saveCart();renderCart();renderStrip();});
-const openCart=o=>document.body.classList.toggle('cart-open',o);
-$('#cartbtn').onclick=()=>openCart(true); $('#close').onclick=()=>openCart(false); $('#scrim').onclick=()=>openCart(false);
+const openCart=o=>{ const on=document.body.classList.contains('cart-open'); if(o===on) return; document.body.classList.toggle('cart-open',o); if(o) lOpen('cart'); else lClose('cart'); };
+$('#cartbtn').onclick=()=>openCart(true); $('#close').onclick=()=>openCart(false); $('#cartback').onclick=()=>openCart(false); $('#scrim').onclick=()=>openCart(false);
 
 /* ---------- สั่งซื้อออนไลน์ (Firebase, see fb.js) ---------- */
 const OCFG=Object.assign({PICKUP_TEXT:'รับที่ร้าน',DELIVERY:false,DELIVERY_OFF_TEXT:'ยังไม่เปิดให้บริการ',INTRO:''},CFG.ORDER||{});
@@ -986,9 +1084,9 @@ function openOrder(){ const its=orderItems(); if(!its.length) return;
   $('#odname').value=me.name||''; $('#odphone').value=me.phone||''; $('#odaddr').value=me.addr||''; $('#odnote').value=''; $('#oderr').textContent='';
   const del=me.ship==='del'&&OCFG.DELIVERY;
   $('#odship').innerHTML=`<label><input type="radio" name="odship" value="pick"${del?'':' checked'}> ${esc(OCFG.PICKUP_TEXT)}</label>`+(OCFG.DELIVERY?`<label><input type="radio" name="odship" value="del"${del?' checked':''}> จัดส่ง</label>`:`<label class="off" aria-disabled="true" title="${esc(OCFG.DELIVERY_OFF_TEXT)}"><input type="radio" name="odship" value="del" disabled> จัดส่ง <small>(${esc(OCFG.DELIVERY_OFF_TEXT)})</small></label>`);
-  $('#odaddrw').hidden=!del; openCart(false); $('#od').hidden=false; (me.name?$('#odnote'):$('#odname')).focus();
+  $('#odaddrw').hidden=!del; openCart(false); $('#od').hidden=false; lOpen('order'); (me.name?$('#odnote'):$('#odname')).focus();
 }
-function closeOrder(){ $('#od').hidden=true; }
+function closeOrder(){ $('#od').hidden=true; lClose('order'); }
 $('#odship').addEventListener('click',e=>{ if(e.target.closest('label.off')){ e.preventDefault(); toast('จัดส่ง'+OCFG.DELIVERY_OFF_TEXT+' กรุณาเลือก '+OCFG.PICKUP_TEXT); } });
 $('#odship').addEventListener('change',()=>{ const del=document.querySelector('[name=odship]:checked').value==='del'; $('#odaddrw').hidden=!del; if(del) $('#odaddr').focus(); });
 $('#odclose').onclick=closeOrder; $('#odbd').onclick=closeOrder; $('#odform').oninput=()=>{ $('#oderr').textContent=''; };
@@ -1021,10 +1119,10 @@ function openModal(code){ mCode=code; const p=byCode.get(code), g=p.gi>=0?G[p.gi
     ${g&&g.b.length?`<dt>ซื้อคู่กัน</dt><dd>${g.b.map(bi=>esc(G[bi].n)).join(', ')}</dd>`:''}</dl>
     <div class="acts"><button class="primary" id="madd">${inC?'✓ ในตะกร้า '+inC+' · เพิ่มอีก':'+ ใส่ตะกร้า'}</button>${g?'<button class="ghost" id="mgrp">ดูในกราฟ</button>':''}</div>`;
   $('#madd').onclick=()=>{addCart(code);openModal(code)};
-  if(g) $('#mgrp').onclick=()=>{closeModal();closeFull();if(focus!==p.gi){focus=p.gi;build();renderInfo();renderTabs()}highlight(code)};
-  $('#modal').hidden=false; $('#mclose').focus();
+  if(g) $('#mgrp').onclick=()=>{closeModal();closeFull();if(isPhone()) setView('map');if(focus!==p.gi){focus=p.gi;build();renderInfo();renderTabs()}highlight(code)};
+  $('#modal').hidden=false; lOpen('modal'); $('#mclose').focus();
 }
-function closeModal(){ $('#modal').hidden=true; mCode=null; }
+function closeModal(){ $('#modal').hidden=true; mCode=null; lClose('modal'); }
 $('#mimg').addEventListener('click',e=>{const b=e.target.closest('[data-m]'); if(b) openModal(($('#fs').hidden?currentList():fsList)[+b.dataset.m].p.key)});
 $('#mbd').onclick=closeModal; $('#mclose').onclick=closeModal;
 document.addEventListener('keydown',e=>{
@@ -1185,11 +1283,11 @@ function openReceipt(mode){
     RS={mode,d:Object.assign(L.d,{copy:true}),sent:false}; $('#rccash').value=L.d.cash||''; }
   else { const t=new Date(); RS={mode,no:peekBillNo(t),when:t,over:{},sent:false}; $('#rccash').value=''; }
   $('#rccash').disabled=mode==='reprint'; delete $('#rcask').dataset.keys;
-  $('#rc').hidden=false; openCart(false);
+  $('#rc').hidden=false; openCart(false); lOpen('receipt');
   $('#rcprint').hidden=!canPrint();
   refreshReceipt(); $('#rcclose').focus();
 }
-function closeReceipt(){ $('#rc').hidden=true; RS=null; }
+function closeReceipt(){ $('#rc').hidden=true; RS=null; lClose('receipt'); }
 function currentReceipt(){
   if(RS.mode==='reprint') return RS.d;
   const base=receiptData(RS.over);
@@ -1362,8 +1460,8 @@ function renderSales(){ const [f,t]=salesRange(), S=salesIn(f,t), now=new Date()
   $('#ssshare').hidden=!canSharePdf();
   return S; }
 const canSharePdf=()=>{ try{ return !!(navigator.canShare&&navigator.canShare({files:[new File([new Uint8Array(1)],'x.pdf',{type:'application/pdf'})]})); }catch(e){ return false; } };
-function openSales(){ if(!$('#ssfrom').value) setRange('today'); else renderSales(); updateSyncNote(); openCart(false); $('#ss').hidden=false; $('#ssclose').focus(); }
-function closeSales(){ $('#ss').hidden=true; }
+function openSales(){ if(!$('#ssfrom').value) setRange('today'); else renderSales(); updateSyncNote(); openCart(false); $('#ss').hidden=false; lOpen('sales'); $('#ssclose').focus(); }
+function closeSales(){ $('#ss').hidden=true; lClose('sales'); }
 let ssBusy=false;
 async function makeSalesPDF(){ const S=renderSales(), name=`สรุปการขาย-${S.from}${S.to!==S.from?'_'+S.to:''}.pdf`;
   const blob=await pagesToPDF(await salesPages(S)); return new File([blob],name,{type:'application/pdf'}); }
@@ -1447,17 +1545,95 @@ function convert(){
   $('#cv-alt').textContent=alt;
   $('#cv-all').innerHTML=UNITS.filter(u=>u[0]!==f).map(u=>`<span>${u[1]}</span><span>${nf(mm/u[3])}</span>`).join('');
 }
-function toggleConv(on){ $('#conv').hidden=!on; $('#convbtn').setAttribute('aria-expanded',String(on)); if(on){ convert(); $('#cv-v').focus(); $('#cv-v').select(); } }
+function toggleConv(on){ $('#conv').hidden=!on; $('#convbtn').setAttribute('aria-expanded',String(on)); if(on) lOpen('conv'); else lClose('conv'); if(on){ convert(); $('#cv-v').focus(); $('#cv-v').select(); } }
 $('#convbtn').onclick=()=>toggleConv($('#conv').hidden);
 $('#cvclose').onclick=()=>toggleConv(false);
 $('#cv-v').addEventListener('input',convert); $('#cv-from').onchange=convert; $('#cv-to').onchange=convert;
 $('#cvswap').onclick=()=>{ const a=$('#cv-from').value; $('#cv-from').value=$('#cv-to').value; $('#cv-to').value=a; convert(); };
 $('#cvpre').addEventListener('click',e=>{ const b=e.target.closest('[data-p]'); if(!b) return; const [a,c]=b.dataset.p.split(','); $('#cv-from').value=a; $('#cv-to').value=c; convert(); $('#cv-v').focus(); });
 
+/* ---------- phone layout: list under the search box, categories, map, bottom menu ---------- */
+let view='list', mShown=60;
+document.body.classList.add('v-list');
+function setView(v){
+  if(v===view) return; const was=view; view=v;
+  document.body.classList.remove('v-list','v-map','v-cats'); document.body.classList.add('v-'+v);
+  document.querySelectorAll('#bnav [data-v]').forEach(b=>{ if(b.dataset.v===v) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+  if(was!=='list') lClose(was);
+  if(v!=='list') lOpen(v);
+  if(v==='map'){ renderStrip(); requestAnimationFrame(()=>fit(0)); }
+  if(v==='cats') renderCats();
+  if(v==='list') renderPhone();
+}
+function decCart(code){ if(!cart[code]) return; cart[code]--; if(cart[code]<=0) delete cart[code]; saveCart(); renderCart(); renderStrip(); }
+function rowHTML(r){ const p=r.p, q=cart[p.key]||0, im=imgFor(p), g=p.gi>=0?G[p.gi]:null;
+  return `<div class="mrow${p.key===hlCode?' hl':''}" data-code="${esc(p.key)}">${im?`<img class="mthumb" loading="lazy" src="${esc(im.src)}" alt="" onerror="this.remove()">`:''}
+    <div class="mi"><div class="mn">${esc(p.name)}</div><div class="mm">${priceHTML(p)}${g?' · '+esc(g.n):''}</div></div>
+    ${q?`<div class="mstep"><button data-dec="${esc(p.key)}" aria-label="ลดจำนวน ${esc(p.name)}">−</button><span>${fmt(q)}</span><button data-add="${esc(p.key)}" aria-label="เพิ่มจำนวน ${esc(p.name)}">+</button></div>`
+       :`<button class="madd" data-add="${esc(p.key)}" aria-label="ใส่ตะกร้า ${esc(p.name)}">+</button>`}</div>`; }
+function renderMChips(){
+  const box=$('#mchips'), base=fsBase(), sel=fsSel(), cnt=new Map();
+  base.forEach(r=>{ if(r.p.gi>=0) cnt.set(r.p.gi,(cnt.get(r.p.gi)||0)+1); });
+  let order=[];
+  if(tab==='buy'){ const fg=focus!=null?G[focus]:(R&&R.groups[0]?R.groups[0].g:null); if(fg) order=fg.b.filter(i=>cnt.has(i)); }
+  else if(R) order=R.groups.map(x=>x.g.i).filter(i=>cnt.has(i));
+  cnt.forEach((_,i)=>{ if(!order.includes(i)) order.push(i); });
+  box.className='mchips'+(tab==='buy'?' buy':'');
+  if(order.length<2&&sel==null){ box.innerHTML=''; box.hidden=true; return; }
+  box.hidden=false;
+  box.innerHTML=`<button class="mchip" data-fg="" aria-pressed="${sel==null}">ทั้งหมด<span class="c">${base.length.toLocaleString()}</span></button>`+
+    order.map(i=>`<button class="mchip" data-fg="${i}" aria-pressed="${sel===i}">${esc(G[i].n)}<span class="c">${cnt.get(i).toLocaleString()}</span></button>`).join('');
+  const a=box.querySelector('[aria-pressed="true"]'); if(a&&sel!=null) a.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function renderPhone(){
+  if(!isPhone()||view!=='list') return;
+  $('#mn-res').textContent=$('#n-res').textContent; $('#mn-buy').textContent=$('#n-buy').textContent;
+  $('#m-res').setAttribute('aria-selected',tab==='res'); $('#m-buy').setAttribute('aria-selected',tab==='buy');
+  const box=$('#mrows');
+  $('#mtop').hidden=!(R&&R.res.length);
+  if(!R){ box.innerHTML='<div class="mhint"><b>พิมพ์ชื่อสินค้าที่ต้องการ</b>ชื่อสินค้า คำที่ลูกค้าเรียก งานที่จะทำ หรือรหัสสินค้า<br>หรือแตะ "ลองค้นหา" ด้านบน / "หมวดหมู่" ด้านล่าง</div>'; return; }
+  if(!R.res.length){ box.innerHTML=`<div class="mhint"><b>ไม่พบสินค้าที่ตรงกับ “${esc(R.q)}”</b>ลองพิมพ์คำอื่น หรือพิมพ์สั้นลง เช่น "กาว" แทน "กาวติดกระเบื้องห้องน้ำ"</div>`; return; }
+  renderMChips();
+  const list=fullList();
+  box.innerHTML=list.length?list.slice(0,mShown).map(rowHTML).join('')+(list.length>mShown?`<button class="mmore" id="mmore">แสดงเพิ่มอีก ${(list.length-mShown).toLocaleString()} รายการ</button>`:'')
+    :`<div class="mhint">${tab==='buy'?'กลุ่มนี้ยังไม่มีสินค้าที่แนะนำให้ซื้อคู่กัน':'ไม่มีสินค้าในรายการนี้'}</div>`;
+}
+function renderCats(){
+  const box=$('#mcats'); if(box.dataset.done) return;
+  const by=new Map(); G.forEach(g=>{ if(!g.prods.length) return; const c=g.c||'อื่น ๆ'; if(!by.has(c)) by.set(c,[]); by.get(c).push(g); });
+  box.innerHTML='<div class="mhint" style="padding:10px 4px 2px;text-align:left">แตะหมวด แล้วเลือกกลุ่มสินค้าเพื่อดูรายการ</div>'+
+    [...by].sort((a,b)=>a[0].localeCompare(b[0],'th')).map(([c,gs])=>`<details class="mcat"><summary>${esc(c)}<span class="c">${gs.length} กลุ่ม</span></summary><div class="gl">${
+      gs.sort((a,b)=>a.n.localeCompare(b.n,'th')).map(g=>`<button class="mg" data-cg="${g.i}"><span>${esc(g.n)}</span><span class="c">${g.prods.length}</span></button>`).join('')}</div></details>`).join('');
+  box.dataset.done='1';
+}
+$('#mcats').addEventListener('click',e=>{ const b=e.target.closest('[data-cg]'); if(!b) return; const g=G[+b.dataset.cg];
+  $('#q').value=g.n; run(g.n); setFocus(g.i); setView('list'); });
+$('#mchips').addEventListener('click',e=>{ const b=e.target.closest('[data-fg]'); if(!b) return;
+  const gi=b.dataset.fg===''?null:+b.dataset.fg; mShown=60; $('#mrows').scrollTop=0;
+  if(tab==='buy'){ fsBuyG=gi; renderPhone(); }
+  else if(gi==null){ focusAuto=true; shown=120; renderStrip(); }
+  else setFocus(gi); });
+$('#m-res').onclick=()=>{ tab='res'; shown=120; mShown=60; fsBuyG=null; $('#mrows').scrollTop=0; renderStrip(); };
+$('#m-buy').onclick=()=>{ tab='buy'; shown=120; mShown=60; fsBuyG=null; $('#mrows').scrollTop=0; renderStrip(); };
+/* + and − keep the keyboard open, so customers can keep typing */
+$('#mrows').addEventListener('mousedown',e=>{ if(e.target.closest('[data-add],[data-dec]')) e.preventDefault(); });
+$('#mrows').addEventListener('click',e=>{
+  const a=e.target.closest('[data-add]'); if(a){ addCart(a.dataset.add); return; }
+  const d=e.target.closest('[data-dec]'); if(d){ decCart(d.dataset.dec); return; }
+  if(e.target.id==='mmore'){ mShown+=60; renderPhone(); return; }
+  const r=e.target.closest('.mrow'); if(r) openModal(r.dataset.code);
+});
+$('#mrows').addEventListener('scroll',e=>{ const g=e.target; if(g.querySelector('#mmore')&&g.scrollTop+g.clientHeight>g.scrollHeight-300){ mShown+=60; renderPhone(); } });
+$('#bnav').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; const v=b.dataset.v;
+  if(v==='cart'){ openCart(true); return; }
+  if(v==='list'&&view==='list'){ $('#q').focus(); return; }
+  setView(v); });
+window.matchMedia('(max-width:720px)').addEventListener('change',()=>{ build(); renderPhone(); });
+
 /* ---------- wiring ---------- */
 function run(q){
   /* the top group is selected in the graph (to show its ซื้อคู่กัน), but lists still show every result until the customer picks a group */
-  R=search(q); focus=R&&R.groups.length?R.groups[0].g.i:null; focusAuto=true; tab='res'; hlCode=null; shown=120;
+  R=search(q); focus=R&&R.groups.length?R.groups[0].g.i:null; focusAuto=true; tab='res'; hlCode=null; shown=120; mShown=60; $('#mrows').scrollTop=0;
   const s=$('#summary');
   if(!R) s.innerHTML=''; else if(!R.res.length) s.innerHTML='ไม่พบสินค้า';
   else s.innerHTML=`${R.fuzzy?'<span class="fz">ไม่พบคำตรงตัว แสดงผลที่ใกล้เคียง</span> ':''}พบ <b>${R.res.length.toLocaleString()}</b> รายการ ใน <b>${R.groups.length}</b> กลุ่ม`;
@@ -1465,7 +1641,7 @@ function run(q){
 }
 /* phones: while typing, the search bar widens over the app name and the ลองค้นหา row hides */
 const setSearching=on=>document.body.classList.toggle('searching',on);
-$('#q').addEventListener('focus',()=>setSearching(true));
+$('#q').addEventListener('focus',()=>{ setSearching(true); if(isPhone()&&view!=='list') setView('list'); });
 $('#q').addEventListener('blur',()=>setTimeout(()=>{ if(document.activeElement!==$('#q')) setSearching(false); },120));
 let deb; $('#q').addEventListener('input',e=>{clearTimeout(deb);deb=setTimeout(()=>run(e.target.value),180)});
 $('#sform').addEventListener('submit',e=>{e.preventDefault();run($('#q').value)});
@@ -1475,6 +1651,7 @@ $('#fit').onclick=()=>fit();
 window.addEventListener('resize',()=>fit(0));
 renderCart();
 run('');
+if(shopMsg) setTimeout(()=>toast(shopMsg),400);
 })();
 </script>
 </body>

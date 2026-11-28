@@ -70,6 +70,20 @@ The app now shows **ข้อมูล ณ …** (data as of …) in the top bar
 - **Hide a product:** set its `status` to `hide`.
 - **Wood prices:** when `QTY2_RATE` is above 0, price = `QTY2_RATE × quantity × PRICE_3`.
 
+## หน้าจอมือถือ / Phone layout
+
+On phones (screens up to 720 px wide) the app shows:
+- **ค้นหา**: results as a list right under the search box, so they stay visible above the keyboard. Tap **+** to add to the cart; it becomes **− 2 +**. Group chips above the list filter by group. Tap a row to see its details.
+- **หมวดหมู่**: every product group, sorted by category (ไม้จริง, ประปา, สี …).
+- **แผนผัง**: the graph, with shorter labels and fewer dots so they don't overlap, plus the product cards under it.
+- **ตะกร้า**: the cart, full screen.
+
+The phone's **Back** button now closes whatever is open (cart, product, order form, map, receipt) instead of leaving the app. Computers and tablets keep the graph layout as before.
+
+### โหมดร้าน / Shop mode
+
+**ปิดการขาย**, **ส่วนลด**, **พิมพ์ซ้ำ** and **สรุปการขาย** are hidden from customers. To show them on your own phone or computer, open the shop link once with `?shop=1` at the end, e.g. `https://kittikamai.github.io/shop/?shop=1`. The device remembers it. Use `?shop=0` to turn it off again. Do this on every device you use for selling.
+
 ## พิมพ์ใบเสร็จ / Printing receipts
 
 The cart has a **🧾 ปิดการขาย · พิมพ์ใบเสร็จ** button. It shows a preview of the receipt and prints it on a 58mm Bluetooth thermal printer (e.g. MP58-09). Printing works from an **Android phone or tablet using Chrome**, through the free **RawBT** app.
