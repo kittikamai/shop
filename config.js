@@ -24,7 +24,6 @@ window.APP_CONFIG = {
     storageBucket: "kittikamai-shop.firebasestorage.app",
     messagingSenderId: "308227109119",
     appId: "1:308227109119:web:2e9030c194170d0a359cca",
-    measurementId: "G-QQVDSN3722"
   },
   ORDER: {
     PICKUP_TEXT: "รับที่ร้าน",             // first choice in "วิธีรับสินค้า"
