@@ -159,7 +159,7 @@ $('#back').onclick = () => { document.body.classList.remove('open'); sel = null;
 function open(id) {
   sel = id; lastItemsKey = ''; document.body.classList.add('open');
   if (INBOX[id]) fb.clearInbox(id).catch(() => {});
-  $('#dmain').innerHTML = `<div id="dhead"></div><div id="dslip"></div><div class="card"><h2>รายการสินค้า <span class="sm muted">(แก้จำนวนหรือราคาได้)</span></h2><div id="ditems"></div></div><div id="dacts"></div>
+  $('#dmain').innerHTML = `<div id="dhead"></div><div id="dslip"></div><div class="card"><details class="fold" id="dfold"><summary><h2>รายการสินค้า</h2><span class="sm muted" id="dcount"></span></summary><div class="sm muted">แก้จำนวนหรือราคาได้</div><div id="ditems"></div></details></div><div id="dacts"></div>
     <div class="card"><h2>แชตกับลูกค้า</h2><div class="chat" id="dchat"></div><form class="chatin" id="dchatf"><textarea id="dtext" maxlength="1000" placeholder="พิมพ์ข้อความถึงลูกค้า (ใช้เป็นเหตุผลตอนกดขอแก้ไขได้)"></textarea><button class="btn pri">ส่ง</button></form></div>`;
   $('#dchatf').onsubmit = async e => { e.preventDefault(); const t = $('#dtext').value.trim(); if (!t) return; try { await fb.adminUpdate(sel, {}, t); $('#dtext').value = ''; } catch (x) { toast('ส่งไม่สำเร็จ: ' + (x.code || x.message)); } };
   $('#dtext').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) $('#dchatf').requestSubmit(); };
@@ -223,6 +223,8 @@ function showTotal(o) {
   const d = cur(o), t = totals(d);
   $('#dsumtxt').textContent = 'ยอดที่ลูกค้าต้องจ่าย' + (t.ask ? ` (ยังไม่มีราคา ${t.ask} รายการ)` : '') + (d.dirty ? ' · ยังไม่ได้ส่ง' : '');
   $('#dtotal').textContent = '฿' + fmt(t.total);
+  // closed box: still show how many items, the total, and items that need a price
+  $('#dcount').innerHTML = `${d.items.length} รายการ · <b class="mono">฿${fmt(t.total)}</b>` + (t.ask ? ` · <span class="ask">ต้องใส่ราคา ${t.ask}</span>` : '') + (d.dirty ? ' · ยังไม่ได้ส่ง' : '');
 }
 
 function renderActs(o) {

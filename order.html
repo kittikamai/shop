@@ -70,7 +70,7 @@ async function showList() {
 }
 
 /* ---------- one order ---------- */
-let O = null, slipData = null, seenShop = 0, first = true;
+let O = null, slipData = null, seenShop = 0, first = true, itemsOpen = false;  // itemsOpen: รายการสินค้า box opened by the customer
 async function showOrder(id) {
   $('#title').textContent = 'คำสั่งซื้อ ' + shortNo(id);
   try {
@@ -98,8 +98,10 @@ function render() {
   ${o.status === 'changed' ? `<div class="row"><button class="btn ok" id="accept">ยืนยันตามที่ร้านแก้ไข</button><button class="btn bad" id="cancel">ยกเลิกคำสั่งซื้อ</button></div>` : ''}
   ${o.status === 'approved' || o.status === 'paid' ? payHTML(o) : ''}
   <div class="card">
-    <h2>รายการสินค้า</h2>
-    <div class="items">${items.map(i => `<div class="it"><div><div class="nm">${esc(i.name)}</div><div class="meta">${esc(i.code)} · ${fmt(i.qty)} ${esc(i.unit || '')} × ${i.price > 0 ? '฿' + fmt(i.price) : 'รอร้านแจ้งราคา'}</div></div><div class="lt">${i.price > 0 ? '฿' + fmt(i.amt) : '—'}</div></div>`).join('')}</div>
+    <details class="fold" id="itemsfold"${itemsOpen ? ' open' : ''}>
+      <summary><h2>รายการสินค้า</h2><span class="sm muted">${items.length} รายการ</span></summary>
+      <div class="items">${items.map(i => `<div class="it"><div><div class="nm">${esc(i.name)}</div><div class="meta">${esc(i.code)} · ${fmt(i.qty)} ${esc(i.unit || '')} × ${i.price > 0 ? '฿' + fmt(i.price) : 'รอร้านแจ้งราคา'}</div></div><div class="lt">${i.price > 0 ? '฿' + fmt(i.amt) : '—'}</div></div>`).join('')}</div>
+    </details>
     ${o.adjust ? `<div class="sumrow sm"><span>${o.adjust < 0 ? 'ส่วนลด' : 'ค่าส่ง / อื่น ๆ'}</span><span class="mono">${o.adjust < 0 ? '−' : '+'}฿${fmt(Math.abs(o.adjust))}</span></div>` : ''}
     <div class="sumrow"><span>${askLeft ? 'ยอดเบื้องต้น (รอร้านแจ้งราคาบางรายการ)' : 'ยอดรวม'}</span><b>฿${fmt(o.total)}</b></div>
     <div class="sm muted">${esc(o.name)} · ${esc(o.phone)} · ${esc(o.ship || '')}<br>สั่งเมื่อ ${when(o.createdAt)}</div>
@@ -114,6 +116,7 @@ function render() {
 
   const log = $('#chatlog'); if (atBottom || first) log.scrollTop = log.scrollHeight;
   if ($('#chattext')) { $('#chattext').value = draft; if (typing) $('#chattext').focus(); }
+  $('#itemsfold').ontoggle = e => { itemsOpen = e.target.open; };
   first = false;
   wire();
 }
