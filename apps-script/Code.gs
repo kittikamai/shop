@@ -81,9 +81,34 @@ function buildData_() {
   const rows = name => {
     const sh = ss.getSheetByName(name);
     if (!sh) throw new Error('Sheet not found: ' + name);
-    const v = sh.getDataRange().getValues();
+    const range = sh.getDataRange();
+    const v = range.getValues();
     const head = v.shift().map(h => String(h).trim());
-    return v.map(r => { const o = {}; head.forEach((h, i) => { o[h] = r[i]; }); return o; });
+    // Picture column: any header that starts with "image"/"img"/"รูป" or contains "iframe" (case and spaces ignored).
+    const ic = head.findIndex(h => /^(image|img|รูป)|iframe/i.test(h.replace(/\s+/g, '')));
+    let fx = null, rt = null;
+    if (ic >= 0 && v.length) {
+      const col = sh.getRange(2, ic + 1, v.length, 1);
+      fx = col.getFormulas();                            // =IMAGE("url") / =HYPERLINK("url";"…")
+      try { rt = col.getRichTextValues(); } catch (e) {} // text with a link inserted on it
+    }
+    return v.map((r, ri) => {
+      const o = {}; head.forEach((h, i) => { o[h] = r[i]; });
+      if (ic >= 0) {
+        let x = r[ic];
+        if (x && typeof x === 'object') x = '';           // an image placed *in* the cell has no URL to read
+        if (!String(x || '').trim() || /^=/.test(fx[ri][0])) {
+          const m = String(fx[ri][0] || '').match(/["']([^"']+)["']/);
+          if (m) x = m[1];
+        }
+        if (!/https?:/i.test(String(x || '')) && rt && rt[ri][0]) {
+          const link = rt[ri][0].getLinkUrl() || (rt[ri][0].getRuns().map(u => u.getLinkUrl()).filter(Boolean)[0]);
+          if (link) x = link;
+        }
+        o.__img = x;
+      }
+      return o;
+    });
   };
   const s = x => (x === null || x === undefined) ? '' : String(x).trim();
   const num = x => {
@@ -109,7 +134,7 @@ function buildData_() {
       // STK_ONHAND: stock on hand. 0 (or less) → the app shows "หมดสต๊อก/ลองสอบถาม". Empty cell or no column → nothing shown.
       s(r['STK_ONHAND']) === '' ? '' : num(r['STK_ONHAND']),
       // image/iframe: product photo. A plain image URL, a Google Drive file link, or <iframe src="..."> code.
-      imgUrl_(r['image/iframe'] || r['image'] || r['IMAGE'])
+      imgUrl_(r.__img)
     ]);
 
   return { v: 2, updated: new Date().toISOString(), groups: groups, products: products };
@@ -278,4 +303,20 @@ function testSales() {
 function testBuild() {
   const d = buildData_();
   Logger.log(d.groups.length + ' groups, ' + d.products.length + ' products (status = show)');
+}
+
+/** Run from the editor to check the pictures: shows which column is used and how many products have a picture. */
+function testImages() {
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  const sh = SpreadsheetApp.openById(id).getSheetByName(PRODUCT_SHEET);
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
+  Logger.log('Columns in "' + PRODUCT_SHEET + '": ' + head.join(' | '));
+  const ic = head.findIndex(h => /^(image|img|รูป)|iframe/i.test(h.replace(/\s+/g, '')));
+  Logger.log(ic >= 0 ? 'Picture column: "' + head[ic] + '"' : '⚠ No picture column found. Name a column image/iframe in the sheet "' + PRODUCT_SHEET + '"');
+  const d = buildData_();
+  const withImg = d.products.filter(p => p[8]);
+  Logger.log(withImg.length + ' of ' + d.products.length + ' shown products have a picture');
+  withImg.slice(0, 5).forEach(p => Logger.log(p[0] + ' → ' + p[8]));
+  clearCache();
+  Logger.log('Cache cleared. Reload the web page (pull down / Ctrl+Shift+R).');
 }
