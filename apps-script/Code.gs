@@ -107,10 +107,25 @@ function buildData_() {
       // display_name: the customer-friendly name. Sent only when it differs from NAME, to keep the data small.
       (s(r['display_name']) && s(r['display_name']) !== s(r['NAME'])) ? s(r['display_name']) : '',
       // STK_ONHAND: stock on hand. 0 (or less) → the app shows "หมดสต๊อก/ลองสอบถาม". Empty cell or no column → nothing shown.
-      s(r['STK_ONHAND']) === '' ? '' : num(r['STK_ONHAND'])
+      s(r['STK_ONHAND']) === '' ? '' : num(r['STK_ONHAND']),
+      // image/iframe: product photo. A plain image URL, a Google Drive file link, or <iframe src="..."> code.
+      imgUrl_(r['image/iframe'] || r['image'] || r['IMAGE'])
     ]);
 
   return { v: 2, updated: new Date().toISOString(), groups: groups, products: products };
+}
+
+/** Turns what is in the image/iframe cell into a URL an <img> can show. */
+function imgUrl_(x) {
+  let v = (x === null || x === undefined) ? '' : String(x).trim();
+  if (!v) return '';
+  const src = v.match(/src\s*=\s*["']([^"']+)["']/i);          // <iframe src="..."> or <img src="...">
+  if (src) v = src[1];
+  // Google Drive: /file/d/ID/..., open?id=ID, uc?id=ID, thumbnail?id=ID → thumbnail link (file must be shared "Anyone with the link")
+  const d = v.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=|thumbnail\?(?:[^#]*&)?id=)([\w-]{20,})/)
+         || v.match(/docs\.google\.com\/uc\?(?:[^#]*&)?id=([\w-]{20,})/);
+  if (d) return 'https://drive.google.com/thumbnail?id=' + d[1] + '&sz=w1000';
+  return /^https?:\/\//i.test(v) ? v : '';
 }
 
 /** Run this after editing the sheet to show changes immediately. */

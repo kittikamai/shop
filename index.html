@@ -744,7 +744,7 @@ function buildFromRaw(raw){
     for(const x of String(r[5]||'').split(/\s*,\s+/).map(t=>t.trim()).filter(Boolean)){
       if(x==='ไม่แน่ใจ') continue; const i=resolve(x); if(i==null) m.push(x); else if(!b.includes(i)) b.push(i); }
     return {n:names[gi],c:String(r[1]||'').split('_')[0].replace(/^หมวด/,''),syn:r[2]||'',w:r[3]||'',d:r[4]||'',b,m}; });
-  const products=raw.products.map(([code,name,price,unit,gname,rate,dn,stk])=>[String(code),String(name),+price||0,unit||'',idx.has(String(gname).trim())?idx.get(String(gname).trim()):-1,+rate||0,String(dn||'').trim(),stk===''||stk==null||!isFinite(+stk)?null:+stk]);
+  const products=raw.products.map(([code,name,price,unit,gname,rate,dn,stk,img])=>[String(code),String(name),+price||0,unit||'',idx.has(String(gname).trim())?idx.get(String(gname).trim()):-1,+rate||0,String(dn||'').trim(),stk===''||stk==null||!isFinite(+stk)?null:+stk,String(img||'').trim()]);
   return {groups,products,updated:raw.updated};
 }
 let LOADED;
@@ -763,8 +763,8 @@ const G=DATA.groups.map((g,i)=>({...g,i,syns:g.syn?g.syn.split(/\s*,\s*/).filter
 G.forEach(g=>{g.nSyn=g.syns.map(norm);g.nN=norm(g.n);g.nW=norm(g.w);g.nD=norm(g.d)});
 /* name = display_name (customer-friendly) when the sheet has one, otherwise NAME. orig = NAME as typed in the shop system.
    Search looks at both: nName (display) and nAlt (original NAME, '' when the same). */
-const P=DATA.products.map(([code,name,price,unit,gi,rate,dn,stk],i)=>{ const show=dn||name, alt=dn&&dn!==name?name:'';
-  return {i,code,name:show,orig:alt,price,unit,gi,rate:rate||0,stk,nName:norm(show),nAlt:norm(alt),nCode:norm(code)}; });
+const P=DATA.products.map(([code,name,price,unit,gi,rate,dn,stk,img],i)=>{ const show=dn||name, alt=dn&&dn!==name?name:'';
+  return {i,code,name:show,orig:alt,price,unit,gi,rate:rate||0,stk,img:img||'',nName:norm(show),nAlt:norm(alt),nCode:norm(code)}; });
 /* STK_ONHAND from the sheet: 0 or less → หมดสต๊อก (still can be put in the cart, the shop confirms). null = not known → nothing shown */
 const OOS_TXT='หมดสต๊อก/ลองสอบถาม';
 const isOut=p=>p.stk!=null&&p.stk<=0;
@@ -780,7 +780,7 @@ const seenC=new Map(); P.forEach(p=>{const n=seenC.get(p.code)||0; p.key=n?p.cod
 const byCode=new Map(P.map(p=>[p.key,p]));
 /* images.json: {"p":{"CODE":"img/...webp"}, "g":{"ชื่อกลุ่ม":"img/g/...webp"}} — path or full URL */
 let IMG={p:{},g:{}}; try{const r=await fetch('images.json'); if(r.ok) IMG=Object.assign(IMG,await r.json())}catch(e){}
-const imgFor=p=>IMG.p[p.code]?{src:IMG.p[p.code],own:true}:(p.gi>=0&&IMG.g[G[p.gi].n]?{src:IMG.g[G[p.gi].n],own:false}:null);
+const imgFor=p=>p.img?{src:p.img,own:true}:IMG.p[p.code]?{src:IMG.p[p.code],own:true}:(p.gi>=0&&IMG.g[G[p.gi].n]?{src:IMG.g[G[p.gi].n],own:false}:null);
 let fuseG=null,fuseP=null;
 const fuse=()=>{ if(!fuseG&&window.Fuse){
   fuseG=new Fuse(G,{keys:[{name:'syns',weight:3},{name:'n',weight:3},{name:'w',weight:1.5},{name:'d',weight:1}],threshold:.38,ignoreLocation:true,includeScore:true});
@@ -1051,7 +1051,7 @@ function cardHTML(r){ const p=r.p, g=p.gi>=0?G[p.gi]:null, inC=cart[p.key];
     return `<article class="card${p.key===hlCode?' hl':''}" data-code="${esc(p.key)}">
       <div class="top"><span class="code">${esc(p.code)}</span>${relTag(r)}</div>
       <h4 title="${esc(p.name)}">${esc(p.name)}</h4>
-      <div class="mid">${(()=>{const im=imgFor(p);return im?`<img class="thumb" loading="lazy" src="${esc(im.src)}" alt="" onerror="this.remove()">`:''})()}<div class="grp">${g?esc(g.n):''}<br><button class="view" data-view="${esc(p.key)}">${imgFor(p)?'ดูรูปสินค้า':'ดูรายละเอียด'}</button></div></div>
+      <div class="mid">${(()=>{const im=imgFor(p);return im?`<img class="thumb" loading="lazy" referrerpolicy="no-referrer" src="${esc(im.src)}" alt="" onerror="this.remove()">`:''})()}<div class="grp">${g?esc(g.n):''}<br><button class="view" data-view="${esc(p.key)}">${imgFor(p)?'ดูรูปสินค้า':'ดูรายละเอียด'}</button></div></div>
       <div class="row"><div class="pr">${priceHTML(p)}${stockHTML(p)}</div>
       <button class="add${inC?' in':''}" data-add="${esc(p.key)}">${inC?'✓ '+inC:'+ ตะกร้า'}</button></div></article>`; }
 $('#strip').addEventListener('click',e=>{
@@ -1218,7 +1218,7 @@ $('#odform').onsubmit=async e=>{ e.preventDefault(); const err=m=>{ $('#oderr').
 let mCode=null;
 function openModal(code){ mCode=code; const p=byCode.get(code), g=p.gi>=0?G[p.gi]:null, im=imgFor(p), list=$('#fs').hidden?currentList():fsList;
   const k=list.findIndex(r=>r.p.key===code);
-  $('#mimg').innerHTML=(im?`<img src="${esc(im.src)}" alt="${esc(p.name)}" onerror="this.parentNode.querySelector('.noimg').hidden=false;this.remove()">${im.own?'':'<span class="src">รูปตัวอย่างของกลุ่มสินค้า</span>'}`:'')+
+  $('#mimg').innerHTML=(im?`<img referrerpolicy="no-referrer" src="${esc(im.src)}" alt="${esc(p.name)}" onerror="this.parentNode.querySelector('.noimg').hidden=false;this.remove()">${im.own?'':'<span class="src">รูปตัวอย่างของกลุ่มสินค้า</span>'}`:'')+
     `<div class="noimg"${im?' hidden':''}><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>ยังไม่มีรูปสินค้านี้<br>สอบถามรูปเพิ่มเติมได้ที่ร้าน</div>`+
     (k>0?`<button class="mnav l" data-m="${k-1}" aria-label="สินค้าก่อนหน้า">‹</button>`:'')+(k>=0&&k<list.length-1?`<button class="mnav r" data-m="${k+1}" aria-label="สินค้าถัดไป">›</button>`:'');
   const inC=cart[code];
@@ -1680,7 +1680,7 @@ function setView(v){
 }
 function decCart(code){ if(!cart[code]) return; cart[code]--; if(cart[code]<=0) delete cart[code]; saveCart(); renderCart(); renderStrip(); }
 function rowHTML(r){ const p=r.p, q=cart[p.key]||0, im=imgFor(p), g=p.gi>=0?G[p.gi]:null;
-  return `<div class="mrow${p.key===hlCode?' hl':''}" data-code="${esc(p.key)}">${im?`<img class="mthumb" loading="lazy" src="${esc(im.src)}" alt="" onerror="this.remove()">`:''}
+  return `<div class="mrow${p.key===hlCode?' hl':''}" data-code="${esc(p.key)}">${im?`<img class="mthumb" loading="lazy" referrerpolicy="no-referrer" src="${esc(im.src)}" alt="" onerror="this.remove()">`:''}
     <div class="mi"><div class="mn">${esc(p.name)}</div><div class="mm">${priceHTML(p)}${stockHTML(p)}${g?' · '+esc(g.n):''}</div></div>
     ${q?`<div class="mstep"><button data-dec="${esc(p.key)}" aria-label="ลดจำนวน ${esc(p.name)}">−</button><span>${fmt(q)}</span><button data-add="${esc(p.key)}" aria-label="เพิ่มจำนวน ${esc(p.name)}">+</button></div>`
        :`<button class="madd" data-add="${esc(p.key)}" aria-label="ใส่ตะกร้า ${esc(p.name)}">+</button>`}</div>`; }
@@ -1861,9 +1861,9 @@ function applyData(raw){
   if(busyNow()){ pending=raw; waitIdle(); return; }
   pending=null;
   const inCart=new Set(Object.keys(cart)); let cartChanged=false;
-  D.products.forEach(([code,name,price,unit,gi,rate,dn,stk],i)=>{ const p=P[i], show=dn||name, alt=dn&&dn!==name?name:'';
+  D.products.forEach(([code,name,price,unit,gi,rate,dn,stk,img],i)=>{ const p=P[i], show=dn||name, alt=dn&&dn!==name?name:'';
     if(inCart.has(p.key)&&(p.price!==price||p.rate!==(rate||0))) cartChanged=true;
-    Object.assign(p,{name:show,orig:alt,price,unit,rate:rate||0,stk,nName:norm(show),nAlt:norm(alt)}); });
+    Object.assign(p,{name:show,orig:alt,price,unit,rate:rate||0,stk,img:img||'',nName:norm(show),nAlt:norm(alt)}); });
   D.groups.forEach((g,i)=>{ const o=G[i];
     Object.assign(o,{syn:g.syn,w:g.w,d:g.d,b:g.b,m:g.m,syns:g.syn?g.syn.split(/\s*,\s*/).filter(Boolean):[],nAll:null});
     o.nSyn=o.syns.map(norm); o.nW=norm(o.w); o.nD=norm(o.d); });
