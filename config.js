@@ -17,11 +17,14 @@ window.APP_CONFIG = {
   // the security rules (firebase/database.rules.json) decide who can read and change orders.
   // Leave apiKey "" to hide the สั่งซื้อออนไลน์ button.
   FIREBASE: {
-    apiKey: "",
-    authDomain: "",                       // e.g. "sudtay-shop.firebaseapp.com"
-    databaseURL: "",                      // e.g. "https://sudtay-shop-default-rtdb.asia-southeast1.firebasedatabase.app"
-    projectId: "",
-    appId: ""
+    apiKey: "AIzaSyAAdFtK2Y91rLbSDxKBXgvjA7eMWg2db7Q",
+    authDomain: "kittikamai-shop.firebaseapp.com",
+    databaseURL: "https://kittikamai-shop-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "kittikamai-shop",
+    storageBucket: "kittikamai-shop.firebasestorage.app",
+    messagingSenderId: "308227109119",
+    appId: "1:308227109119:web:2e9030c194170d0a359cca",
+    measurementId: "G-QQVDSN3722"
   },
   ORDER: {
     PICKUP_TEXT: "รับที่ร้าน",             // first choice in "วิธีรับสินค้า"
