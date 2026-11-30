@@ -1,0 +1,26 @@
+{
+  "id": "./index.html",
+  "name": "กิตติค้าไม้ – ค้นหาสินค้าและสั่งซื้อ",
+  "short_name": "กิตติค้าไม้",
+  "description": "ค้นหาสินค้าและราคา ไม้และวัสดุก่อสร้าง สั่งซื้อออนไลน์",
+  "lang": "th",
+  "start_url": "./index.html?source=app",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f4f2",
+  "theme_color": "#c2410c",
+  "icons": [
+    {
+      "src": "assets/kittiwood-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/kittiwood-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
