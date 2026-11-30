@@ -786,18 +786,28 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 
 /* ---------- data ---------- */
-/* ---------- load: live Apps Script API → cached copy → bundled data.json ---------- */
+/* ---------- load: fastest copy first, then the live Apps Script check (below) updates it in the background ----------
+   1. this browser's saved copy, if it is less than CACHE_MINUTES old → instant
+   2. data.json on this site: Cloudflare rebuilds it a few minutes after every Sheet edit and serves it from a
+      server near the customer → about 1 second, instead of waiting several seconds for Apps Script
+      (an older saved copy is used instead only if it is newer than data.json)
+   3. Apps Script directly, only if both of the above fail
+   Then checkLive() asks Apps Script for the data's version (a few bytes) and downloads the full data only if it changed. */
 const CFG=Object.assign({DATA_URL:'',FALLBACK_URL:'data.json',CACHE_MINUTES:5},window.APP_CONFIG||{});
 const LS='shop-data-v2';
 async function getJSON(u,opt){const r=await fetch(u,opt); if(!r.ok) throw new Error('HTTP '+r.status); const d=await r.json(); if(d.error) throw new Error(d.error); if(!Array.isArray(d.products)||!Array.isArray(d.groups)) throw new Error('bad data'); return d;}
 async function loadData(){
   let cached=null; try{cached=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
-  if(CFG.DATA_URL){
-    if(cached&&Date.now()-cached.t<CFG.CACHE_MINUTES*60000) return {raw:cached.d,src:'live'};
-    try{ const d=await getJSON(CFG.DATA_URL,{cache:'no-store'}); try{localStorage.setItem(LS,JSON.stringify({t:Date.now(),d}))}catch(e){} return {raw:d,src:'live'}; }
-    catch(e){ console.warn('Live data failed:',e); if(cached) return {raw:cached.d,src:'cache'}; }
-  }
-  return {raw:await getJSON(CFG.FALLBACK_URL),src:CFG.DATA_URL?'fallback':'file'};
+  if(cached&&!(cached.d&&Array.isArray(cached.d.products))) cached=null;
+  if(cached&&Date.now()-cached.t<CFG.CACHE_MINUTES*60000) return {raw:cached.d,src:'live'};
+  let site=null;
+  try{ site=await getJSON(CFG.FALLBACK_URL,{cache:'no-cache'}); }catch(e){ console.warn('data.json failed:',e); }
+  const time=d=>{ const t=d&&d.updated?Date.parse(d.updated):NaN; return isNaN(t)?0:t; };
+  if(site&&cached&&time(cached.d)>time(site)) return {raw:cached.d,src:'live'};
+  if(site) return {raw:site,src:'live'};
+  if(cached) return {raw:cached.d,src:'cache'};
+  if(CFG.DATA_URL){ const d=await getJSON(CFG.DATA_URL,{cache:'no-store'}); try{localStorage.setItem(LS,JSON.stringify({t:Date.now(),d}))}catch(e){} return {raw:d,src:'live'}; }
+  throw new Error('no data');
 }
 /* link ซื้อคู่กัน names to real groups: exact → ignore spacing/punctuation → unique containment → close spelling (≥80%) */
 function buildFromRaw(raw){
@@ -2031,7 +2041,7 @@ window.addEventListener('resize',()=>fit(0));
    The cart, ส่วนลด, the search and what is open on screen stay as they are; only prices, names and texts change.
    If products were added, removed or moved to another group, the page reloads itself once nothing is open
    (the cart is kept: it is saved in this browser). Needs the Apps Script with ?v=1 (see setupTrigger in Code.gs). */
-const LIVE_MS=Math.max(15,+(CFG.LIVE_SECONDS==null?60:CFG.LIVE_SECONDS)||0)*1000, LIVE_ON=!!(CFG.DATA_URL&&LOADED.raw.ver&&+(CFG.LIVE_SECONDS==null?60:CFG.LIVE_SECONDS)>0);
+const LIVE_MS=Math.max(15,+(CFG.LIVE_SECONDS==null?60:CFG.LIVE_SECONDS)||0)*1000, LIVE_ON=!!(CFG.DATA_URL&&+(CFG.LIVE_SECONDS==null?60:CFG.LIVE_SECONDS)>0);
 const RELOAD_Q='shop-reload-q';
 let curVer=LOADED.raw.ver||'', liveBusy=false, liveLast=0, pending=null, pendTimer=0;
 const busyNow=()=>!$('#od').hidden||!!RS;              // typing an order, or a receipt on screen: wait
@@ -2085,7 +2095,7 @@ if(LIVE_ON){
   window.addEventListener('online',()=>checkLive(true));
   /* data just downloaded → next check in LIVE_SECONDS; data from this browser's copy (up to CACHE_MINUTES old) → check now */
   let fresh=false; try{ fresh=Date.now()-JSON.parse(localStorage.getItem(LS)).t<10000; }catch(e){}
-  setTimeout(()=>checkLive(true),fresh?LIVE_MS:3000);
+  setTimeout(()=>checkLive(true),fresh?LIVE_MS:1500);
 }
 window.__liveCheck=()=>checkLive(true);
 
