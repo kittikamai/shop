@@ -185,6 +185,58 @@ function setupTrigger() {
 /** Called by the trigger from setupTrigger on every change in the sheet. */
 function onSheetChange(e) {
   clearCache();
+  try { requestRebuild_(); } catch (err) { console.log('product pages: ' + err); }
+}
+
+/* ------------------------------------------------------------------------
+ * Product pages for Google (kittikamai.github.io/shop/p/… and /c/…) are built on GitHub from this data.
+ * After you edit the Sheet, this asks GitHub to rebuild them ONCE, REBUILD_DELAY_MIN minutes after the
+ * first edit (so typing in 50 cells = 1 rebuild, not 50). GitHub also rebuilds every hour by itself.
+ *
+ * Setup (once; without it the pages still update every hour):
+ *   1. GitHub → your picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+ *      Generate new token: Repository access "Only select repositories" = shop;
+ *      Permissions → Repository permissions → Contents: "Read and write". Copy the token.
+ *   2. Here: Project Settings ⚙ → Script properties → add GITHUB_TOKEN = (the token).
+ *   3. Run rebuildNow once. The log should say "OK", and a run appears on GitHub's Actions tab.
+ *   When the token expires, make a new one and replace GITHUB_TOKEN.
+ * ------------------------------------------------------------------------ */
+const GITHUB_REPO = 'kittikamai/shop';
+const REBUILD_DELAY_MIN = 3;
+
+function requestRebuild_() {
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('GITHUB_TOKEN')) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    const since = Number(props.getProperty('REBUILD_PENDING') || 0);
+    if (since && Date.now() - since < 30 * 60 * 1000) return;   // a rebuild is already waiting to be sent
+    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sendRebuild').forEach(t => ScriptApp.deleteTrigger(t));
+    ScriptApp.newTrigger('sendRebuild').timeBased().after(REBUILD_DELAY_MIN * 60 * 1000).create();
+    props.setProperty('REBUILD_PENDING', String(Date.now()));
+  } finally { lock.releaseLock(); }
+}
+
+/** Runs once, a few minutes after an edit (set up by requestRebuild_). Asks GitHub to rebuild the pages. */
+function sendRebuild() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sendRebuild').forEach(t => ScriptApp.deleteTrigger(t));
+  PropertiesService.getScriptProperties().deleteProperty('REBUILD_PENDING');
+  rebuildNow();
+}
+
+/** Run from the editor to rebuild the product pages now (and to check GITHUB_TOKEN works). */
+function rebuildNow() {
+  const token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  if (!token) { Logger.log('⚠ GITHUB_TOKEN is not set in Script properties'); return; }
+  const r = UrlFetchApp.fetch('https://api.github.com/repos/' + GITHUB_REPO + '/dispatches', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
+    payload: JSON.stringify({ event_type: 'sheet-changed' })
+  });
+  if (r.getResponseCode() === 204) Logger.log('OK: GitHub is rebuilding the product pages (about 2 minutes). See the Actions tab.');
+  else Logger.log('⚠ GitHub answered ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 300) +
+    '\nCheck: the token has access to ' + GITHUB_REPO + ' with Contents "Read and write", and has not expired.');
 }
 
 /* ------------------------------------------------------------------------

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>ค้นหาสินค้า</title>
+<title>กิตติค้าไม้ – ค้นหาสินค้าและราคา ไม้และวัสดุก่อสร้าง</title>
+<meta name="description" content="ค้นหาสินค้าและราคาของกิตติค้าไม้ ไม้ ซิลิโคน ท่อ PVC สี และวัสดุก่อสร้างกว่า 9,000 รายการ สั่งซื้อออนไลน์ รับที่ร้าน">
 <link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
 <link rel="icon" href="assets/logo-mark-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/logo-mark-180.png">
@@ -334,6 +335,7 @@ body.cart-open .drawer{transform:none}
 .obox select:invalid{color:var(--muted)}
 .obox select option,.obox select optgroup{color:var(--ink)}
 .obox .req{color:#d33}
+.chip.alllink{text-decoration:none;color:inherit}
 .obox .ship{display:flex;gap:8px;flex-wrap:wrap}
 .obox .ship label{display:flex;gap:6px;align-items:center;border:1.5px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer}
 .obox .ship label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
@@ -564,6 +566,7 @@ body:not(.shop) .shoponly{display:none!important}
       <button class="chip" data-q="ท่อ PVC">ท่อ PVC</button>
       <button class="chip" data-q="ปูพื้น">ปูพื้น</button>
       <button class="chip" data-q="ไม้สัก">ไม้สัก</button>
+      <a class="chip alllink" href="c/">สินค้าทั้งหมด</a>
     </span>
     <span class="summary" id="summary"></span>
     <span class="upd" id="upd"></span>
@@ -1238,6 +1241,7 @@ $('#odform').onsubmit=async e=>{ e.preventDefault(); const err=m=>{ $('#oderr').
     if(c==='unknown_items'){ const nm=(x.missing||[]).map(k=>byCode.has(k)?cut(byCode.get(k).name,40):k);
       err('สินค้านี้ไม่มีในร้านแล้ว: '+nm.join(', ')+' — กรุณาลบออกจากตะกร้า หรือรีเฟรชหน้าแล้วลองอีกครั้ง'); }
     else if(c==='bad_input'||c==='rate_limit'||c==='auth') err(x.message);
+    else if(c==='server') err('ส่งไม่สำเร็จ ร้านกำลังแก้ไขระบบ กรุณาลองใหม่ภายหลัง ('+String(x.message||'').slice(0,120)+')');
     else err('ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'+(c&&c!=='network'?' ('+c+')':''));
     btn.disabled=false; btn.textContent='ส่งให้ร้านตรวจสอบ'; }
 };
@@ -1252,11 +1256,32 @@ function openModal(code){ mCode=code; const p=byCode.get(code), g=p.gi>=0?G[p.gi
     <div class="pr">${priceHTML(p)}${stockHTML(p)}</div>
     <dl>${g?`<dt>กลุ่ม</dt><dd>${esc(g.n)}</dd>`:''}${g&&g.w?`<dt>ใช้สำหรับ</dt><dd>${esc(g.w)}</dd>`:''}${g&&g.d?`<dt>รายละเอียด</dt><dd>${esc(g.d)}</dd>`:''}
     ${g&&g.b.length?`<dt>ซื้อคู่กัน</dt><dd>${g.b.map(bi=>esc(G[bi].n)).join(', ')}</dd>`:''}</dl>
-    <div class="acts"><button class="primary" id="madd">${inC?'✓ ในตะกร้า '+inC+' · เพิ่มอีก':'+ ใส่ตะกร้า'}</button>${g?'<button class="ghost" id="mgrp">ดูในกราฟ</button>':''}</div>`;
+    <div class="acts"><button class="primary" id="madd">${inC?'✓ ในตะกร้า '+inC+' · เพิ่มอีก':'+ ใส่ตะกร้า'}</button>${g?'<button class="ghost" id="mgrp">ดูในกราฟ</button>':''}<button class="ghost" id="mshare" title="คัดลอกลิงก์สินค้านี้">🔗 แชร์</button></div>`;
+  $('#mshare').onclick=()=>shareProduct(code);
   $('#madd').onclick=()=>{addCart(code);openModal(code)};
   if(g) $('#mgrp').onclick=()=>{closeModal();closeFull();if(isPhone()) setView('map');if(focus!==p.gi){focus=p.gi;build();renderInfo();renderTabs()}highlight(code)};
   $('#modal').hidden=false; lOpen('modal'); $('#mclose').focus();
+  /* the product's own link (?p=CODE) goes on the history entry of this window, after lOpen has added it:
+     closing (✕ or Back) returns to the entry below, which has no ?p= */
+  setTimeout(()=>{ if(mCode===code) history.replaceState(history.state,'',productUrl(code,true)); },0);
 }
+/* ---------- ลิงก์สินค้า: share it in LINE / Facebook / chat.
+   On the published website (built by tools/build-pages.mjs, which sets window.__PRODUCT_PAGES) every product has its own
+   page p/<code>.html that Google can read; otherwise the link is ?p=CODE. Both open the product's window. ---------- */
+/* file name of a product page: the product key with characters that are not letters, digits, "." or "-" written as _hex_
+   (must stay the same as pslug in tools/build-pages.mjs) */
+const pslug=k=>String(k).normalize('NFC').replace(/[^\p{L}\p{M}\p{N}.-]|^\./gu,c=>'_'+c.codePointAt(0).toString(16)+'_');
+const shopHome=()=>new URL('./',document.baseURI);
+function productUrl(code,rel){ let u;
+  if(window.__PRODUCT_PAGES){ u=new URL('p/'+encodeURIComponent(pslug(code))+'.html',shopHome()); }
+  else { u=new URL(location.href); u.searchParams.set('p',code); u.hash=''; }
+  return rel?u.pathname+u.search:u.href; }
+async function shareProduct(code){ const p=byCode.get(code); if(!p) return; const url=productUrl(code);
+  const text=p.name+(p.price>0?' ฿'+fmt(p.price)+(p.unit?' / '+p.unit:''):'');
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){ try{ await navigator.share({title:p.name,text,url}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  try{ await navigator.clipboard.writeText(url); }
+  catch(e){ const t=document.createElement('textarea'); t.value=url; t.style.cssText='position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try{document.execCommand('copy')}catch(x){} t.remove(); }
+  toast('คัดลอกลิงก์สินค้าแล้ว'); }
 function closeModal(){ $('#modal').hidden=true; mCode=null; lClose('modal'); }
 $('#mimg').addEventListener('click',e=>{const b=e.target.closest('[data-m]'); if(b) openModal(($('#fs').hidden?currentList():fsList)[+b.dataset.m].p.key)});
 $('#mbd').onclick=closeModal; $('#mclose').onclick=closeModal;
@@ -1933,6 +1958,17 @@ run('');
 { let q=''; try{ q=sessionStorage.getItem(RELOAD_Q)||''; sessionStorage.removeItem(RELOAD_Q); }catch(e){}
   if(q){ $('#q').value=q; run(q); } }
 if(shopMsg) setTimeout(()=>toast(shopMsg),400);
+/* opened from a product link (?p=CODE) or a product page (p/<code>.html, which sets window.__PAGE_P and already shows the
+   product's window before the data loads): this history entry becomes the plain shop, then the product window opens on
+   top (with the product's link on its own entry), so ✕ / Back leaves the customer in the shop */
+/* opened from a group page (?q=…): search for it, then remove ?q= from the address */
+{ const u=new URL(location.href), q=u.searchParams.get('q');
+  if(q){ u.searchParams.delete('q'); history.replaceState(history.state,'',u.pathname+u.search+u.hash); $('#q').value=q; run(q); } }
+{ const u=new URL(location.href), pg=window.__PAGE_P, pc=pg!=null?pg:u.searchParams.get('p');
+  if(pc!=null){
+    if(pg!=null) history.replaceState(history.state,'',shopHome().pathname);
+    else { u.searchParams.delete('p'); history.replaceState(history.state,'',u.pathname+u.search+u.hash); }
+    if(byCode.has(pc)) openModal(pc); else { $('#modal').hidden=true; setTimeout(()=>toast('ไม่พบสินค้านี้ในร้านแล้ว'),400); } } }
 })();
 </script>
 </body>
