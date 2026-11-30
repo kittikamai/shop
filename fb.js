@@ -33,18 +33,29 @@ export async function customer() {
   return u.uid;
 }
 
-/** o: { name, phone, ship, items:[{code,name,unit,qty,price,amt}], sub, ask, note } → order id */
+/**
+ * o: { name, phone, ship, note, rid, items:[{code, qty}] } → { id, sub, ask, total }
+ * Sent to the Apps Script (apps-script/Code.gs → createOrder_), which looks up every price in the Sheet,
+ * works out the total and saves the order. The browser never sends prices: customers cannot change them.
+ * rid: a random id for this one order, so sending it again after a lost answer does not make a second order.
+ * On failure throws an Error with .code: 'unknown_items' (.missing = codes), 'rate_limit', 'bad_input', 'auth', 'network'.
+ */
 export async function createOrder(o) {
-  const uid = await customer();
-  const id = key('orders'), now = serverTimestamp();
-  const order = {
-    uid, name: o.name, phone: o.phone, ship: o.ship || '',
-    items: o.items, sub: o.sub, ask: o.ask, adjust: 0, total: o.sub,
-    status: 'waiting', createdAt: now, updatedAt: now
-  };
-  if (o.note && o.note.trim()) order.chat = { [key(`orders/${id}/chat`)]: msg('customer', o.note) };
-  await update(ref(db), { ['orders/' + id]: order, ['inbox/' + id]: { what: 'new', at: now } });
-  return id;
+  await customer();
+  const token = await auth.currentUser.getIdToken();
+  const A = window.APP_CONFIG || {}, url = A.ORDER_URL || A.SALES_URL || A.DATA_URL;
+  if (!url) throw new Error('ยังไม่ได้ตั้งค่า DATA_URL ใน config.js');
+  let d;
+  try {
+    /* text/plain avoids the CORS preflight that Apps Script can't answer */
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({
+      type: 'order', token, rid: o.rid || '', name: o.name, phone: o.phone, ship: o.ship || '', note: o.note || '',
+      items: o.items.map(i => ({ code: i.code, qty: i.qty }))
+    }) });
+    d = await r.json();
+  } catch (x) { const e = new Error('network'); e.code = 'network'; throw e; }
+  if (!d || !d.ok || !d.id) { const e = new Error((d && d.error) || 'order failed'); e.code = (d && d.code) || 'server'; e.missing = (d && d.missing) || []; throw e; }
+  return d;
 }
 
 /** Calls cb(order or null) now and after every change. Returns a function that stops listening. */

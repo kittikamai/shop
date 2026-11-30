@@ -1,0 +1,89 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "admins": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid" }
+    },
+
+    "orders": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".indexOn": ["createdAt", "status"],
+      "$id": {
+        ".read": "auth != null && (auth.token.firebase.sign_in_provider === 'anonymous' || root.child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['uid', 'name', 'phone', 'items', 'sub', 'total', 'status', 'createdAt'])",
+
+        "uid": { ".validate": "newData.isString() && newData.val().length <= 128" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
+        "phone": { ".validate": "newData.isString() && newData.val().length >= 9 && newData.val().length <= 20" },
+        "ship": { ".validate": "newData.isString() && newData.val().length <= 300" },
+        "sub": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "ask": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "adjust": { ".validate": "newData.isNumber()" },
+        "total": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "createdAt": { ".validate": "newData.isNumber() && newData.val() <= now && (!data.exists() || newData.val() === data.val())" },
+
+        "updatedAt": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && data.parent().exists()",
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+
+        "status": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && data.exists() && ((data.val() === 'changed' && newData.val() === 'approved') || ((data.val() === 'waiting' || data.val() === 'changed' || data.val() === 'approved') && newData.val() === 'cancelled') || (data.val() === 'approved' && newData.val() === 'paid' && newData.parent().parent().parent().child('slips').child($id).exists()))",
+          ".validate": "newData.val() === 'waiting' || newData.val() === 'changed' || newData.val() === 'approved' || newData.val() === 'paid' || newData.val() === 'done' || newData.val() === 'cancelled'"
+        },
+
+        "items": {
+          "$i": {
+            ".validate": "newData.hasChildren(['code', 'name', 'qty', 'price', 'amt'])",
+            "code": { ".validate": "newData.isString() && newData.val().length <= 60" },
+            "name": { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "unit": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "qty": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 100000" },
+            "price": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "amt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "chat": {
+          "$m": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && !data.exists() && data.parent().parent().exists() && newData.child('from').val() === 'customer'",
+            ".validate": "newData.hasChildren(['from', 'text', 'at'])",
+            "from": { ".validate": "newData.val() === 'customer' || newData.val() === 'shop'" },
+            "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000" },
+            "at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "$other": { ".validate": false }
+      }
+    },
+
+    "slips": {
+      "$id": {
+        ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (auth.token.firebase.sign_in_provider === 'anonymous' && root.child('orders').child($id).exists()))",
+        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (auth.token.firebase.sign_in_provider === 'anonymous' && newData.exists() && (root.child('orders').child($id).child('status').val() === 'approved' || root.child('orders').child($id).child('status').val() === 'paid')))",
+        ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length < 900000"
+      }
+    },
+
+    "devices": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid" }
+    },
+
+    "inbox": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || root.child('devices').child(auth.uid).val() === true)",
+      "$id": {
+        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (auth.token.firebase.sign_in_provider === 'anonymous' && newData.exists() && newData.parent().parent().child('orders').child($id).exists()))",
+        ".validate": "newData.hasChildren(['what', 'at'])",
+        "what": { ".validate": "newData.val() === 'new' || newData.val() === 'chat' || newData.val() === 'paid' || newData.val() === 'accept' || newData.val() === 'cancel'" },
+        "at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

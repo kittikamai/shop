@@ -1184,7 +1184,9 @@ const OCFG=Object.assign({PICKUP_TEXT:'รับที่ร้าน',DELIVERY:
 const CUST_LS='order-customer-v1';
 function orderItems(){ return Object.keys(cart).filter(c=>byCode.has(c)&&cart[c]>0).map(c=>{ const p=byCode.get(c), q=cart[c];
   return {code:String(p.code).slice(0,60), name:String(p.name).slice(0,200), unit:String(p.unit||'').slice(0,40), qty:q, price:p.price>0?amt(p,1):0, amt:p.price>0?amt(p,q):0}; }); }
+let odRid=''; /* one random id per order form: sending again after a lost answer gives back the same order */
 function openOrder(){ const its=orderItems(); if(!its.length) return;
+  odRid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
   let me={}; try{me=JSON.parse(localStorage.getItem(CUST_LS)||'{}')}catch(e){}
   const sub=r2(its.reduce((a,i)=>a+i.amt,0)), ask=its.filter(i=>!(i.price>0)).length;
   $('#odintro').textContent=OCFG.INTRO||''; $('#odintro').hidden=!OCFG.INTRO;
@@ -1206,14 +1208,21 @@ $('#odform').onsubmit=async e=>{ e.preventDefault(); const err=m=>{ $('#oderr').
   if(del&&addr.length<10) return err('กรุณาใส่ที่อยู่จัดส่ง'), $('#odaddr').focus();
   const items=orderItems(); if(!items.length) return err('ตะกร้าว่าง');
   try{ localStorage.setItem(CUST_LS,JSON.stringify({name,phone,addr,ship:del?'del':'pick'})); }catch(e){}
-  const sub=r2(items.reduce((a,i)=>a+i.amt,0)), btn=$('#odsend'); btn.disabled=true; btn.textContent='กำลังส่ง…'; err('');
+  const btn=$('#odsend'); btn.disabled=true; btn.textContent='กำลังส่ง…'; err('');
   try{
     const fb=await import('./fb.js');
-    const id=await fb.createOrder({name, phone, ship:del?'จัดส่ง: '+addr:OCFG.PICKUP_TEXT, items, sub, ask:items.filter(i=>!(i.price>0)).length, note:$('#odnote').value});
-    const list=[{id, at:Date.now(), total:sub}].concat(myOrders().filter(o=>o.id!==id)).slice(0,30);
+    /* only {code, qty} leave this browser: the Apps Script prices the order from the Sheet (fb.js → createOrder) */
+    const o=await fb.createOrder({name, phone, ship:del?'จัดส่ง: '+addr:OCFG.PICKUP_TEXT, items:items.map(i=>({code:i.code,qty:i.qty})), note:$('#odnote').value, rid:odRid});
+    const list=[{id:o.id, at:Date.now(), total:o.total}].concat(myOrders().filter(x=>x.id!==o.id)).slice(0,30);
     try{ localStorage.setItem(MYORD_LS,JSON.stringify(list)); }catch(e){}
-    emptyCart(); renderCart(); renderStrip(); location.href='order.html?id='+encodeURIComponent(id);
-  }catch(x){ console.error(x); err('ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'+(x&&x.code?' ('+x.code+')':'')); btn.disabled=false; btn.textContent='ส่งให้ร้านตรวจสอบ'; }
+    emptyCart(); renderCart(); renderStrip(); location.href='order.html?id='+encodeURIComponent(o.id);
+  }catch(x){ console.error(x);
+    const c=x&&x.code;
+    if(c==='unknown_items'){ const nm=(x.missing||[]).map(k=>byCode.has(k)?cut(byCode.get(k).name,40):k);
+      err('สินค้านี้ไม่มีในร้านแล้ว: '+nm.join(', ')+' — กรุณาลบออกจากตะกร้า หรือรีเฟรชหน้าแล้วลองอีกครั้ง'); }
+    else if(c==='bad_input'||c==='rate_limit'||c==='auth') err(x.message);
+    else err('ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'+(c&&c!=='network'?' ('+c+')':''));
+    btn.disabled=false; btn.textContent='ส่งให้ร้านตรวจสอบ'; }
 };
 let mCode=null;
 function openModal(code){ mCode=code; const p=byCode.get(code), g=p.gi>=0?G[p.gi]:null, im=imgFor(p), list=$('#fs').hidden?currentList():fsList;

@@ -12,6 +12,10 @@ window.APP_CONFIG = {
   // "" = use the same Apps Script as DATA_URL (normal). Set SALES_KEY in the Apps Script first.
   SALES_URL: "",
 
+  // สั่งซื้อออนไลน์: where orders are sent to be priced and saved (the Apps Script works out every price
+  // from the Sheet, so customers cannot change them). "" = use SALES_URL, or else DATA_URL (normal).
+  ORDER_URL: "",
+
   // สั่งซื้อออนไลน์ (online orders + chat). Paste the values from Firebase console →
   // Project settings ⚙ → Your apps → Web app → "firebaseConfig". These values are safe to be public:
   // the security rules (firebase/database.rules.json) decide who can read and change orders.

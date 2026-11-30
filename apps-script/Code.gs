@@ -20,6 +20,8 @@
  *
  * Without setupTrigger, customers see the change within CACHE_SECONDS.
  * Run clearCache to make it show immediately.
+ *
+ *   5. Online orders (สั่งซื้อออนไลน์) are priced HERE, not in the browser: see "Online orders" below.
  */
 
 const CACHE_SECONDS = 300;          // 5 minutes
@@ -207,7 +209,8 @@ const TZ = 'Asia/Bangkok';
 function doPost(e) {
   let out;
   try {
-    out = saveSale_(JSON.parse(e.postData.contents));
+    const b = JSON.parse(e.postData.contents);
+    out = (b && b.type === 'order') ? createOrder_(b) : saveSale_(b);
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
   }
@@ -319,4 +322,148 @@ function testImages() {
   withImg.slice(0, 5).forEach(p => Logger.log(p[0] + ' → ' + p[8]));
   clearCache();
   Logger.log('Cache cleared. Reload the web page (pull down / Ctrl+Shift+R).');
+}
+
+/* ------------------------------------------------------------------------
+ * Online orders (สั่งซื้อออนไลน์): the app POSTs only { type:'order', token, rid, name, phone, ship, note,
+ * items:[{code, qty}] }. Prices, names, units and totals come from the Sheet here, so a customer cannot
+ * change them. The order is then written to Firebase with YOUR Google login (customers can no longer
+ * create orders themselves: see firebase/database.rules.json).
+ *
+ * Setup (once):
+ *   1. Project Settings ⚙ → tick "Show appsscript.json manifest file in editor", then paste in the
+ *      contents of apps-script/appsscript.json from GitHub (it adds the Firebase permission).
+ *   2. The Google account that owns this script must be Owner or Editor of the Firebase project
+ *      (Firebase console → Project settings → Users and permissions).
+ *   3. Run testFirebase once and allow access when Google asks. It should log "OK".
+ *   4. Deploy → Manage deployments → ✏️ → Version: New version → Deploy (same URL).
+ *   5. Only then: update the website on GitHub, and publish the new rules in Firebase.
+ * ------------------------------------------------------------------------ */
+const FIREBASE_DB_URL = 'https://kittikamai-shop-default-rtdb.asia-southeast1.firebasedatabase.app';
+const ORDER_MAX_ITEMS = 200;        // lines in one order
+const ORDER_MAX_QTY = 100000;       // per line (same limit as the Firebase rules)
+const ORDER_LIMIT_PER_CUSTOMER = 5; // orders per customer (and per phone number) …
+const ORDER_LIMIT_SECONDS = 600;    // … in 10 minutes
+const ORDER_LIMIT_PER_HOUR = 100;   // all customers together, per hour (stops floods)
+
+function createOrder_(b) {
+  const r2 = n => Math.round(n * 100) / 100;
+  const str = x => (x === null || x === undefined) ? '' : String(x).trim();
+  const bad = (msg, code) => ({ ok: false, code: code || 'bad_input', error: msg });
+
+  // 1. check what the customer typed (the Firebase rules do not run for this script's writes)
+  const name = str(b.name).slice(0, 80);
+  const phone = str(b.phone).replace(/[^\d+]/g, '');
+  const ship = str(b.ship).slice(0, 300);
+  const note = str(b.note).slice(0, 1000);
+  if (!name) return bad('กรุณาใส่ชื่อผู้สั่ง');
+  if (phone.length < 9 || phone.length > 20) return bad('กรุณาใส่เบอร์โทรให้ถูกต้อง');
+  if (!Array.isArray(b.items) || !b.items.length) return bad('ตะกร้าว่าง');
+  if (b.items.length > ORDER_MAX_ITEMS) return bad('สินค้าในตะกร้ามากเกินไป (สูงสุด ' + ORDER_MAX_ITEMS + ' รายการ)');
+  const want = new Map();                       // code → qty (the same code twice is added up)
+  for (const it of b.items) {
+    const code = str(it && it.code), qty = Number(it && it.qty);
+    if (!code || code.length > 60) return bad('รหัสสินค้าไม่ถูกต้อง');
+    if (!Number.isInteger(qty) || qty < 1) return bad('จำนวนสินค้าไม่ถูกต้อง');
+    want.set(code, (want.get(code) || 0) + qty);
+  }
+  for (const q of want.values()) if (q > ORDER_MAX_QTY) return bad('จำนวนสินค้ามากเกินไป');
+
+  // 2. who is ordering: the customer's Firebase login, checked by Firebase itself
+  const id = pushId_();
+  const who = checkCustomer_(str(b.token), id);
+  if (!who) return bad('เข้าสู่ระบบไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองอีกครั้ง', 'auth');
+
+  // 3. the same order sent twice (the first answer was lost) → give back the first one
+  const cache = CacheService.getScriptCache();
+  const rid = str(b.rid).replace(/[^\w-]/g, '').slice(0, 40);
+  const ridKey = rid ? 'ord_rid_' + who.uid + '_' + rid : '';
+  if (ridKey) { const seen = cache.get(ridKey); if (seen) return Object.assign({ ok: true, dup: true }, JSON.parse(seen)); }
+
+  // 4. every code must be a product that is shown in the shop (status = show)
+  const data = JSON.parse(getData_());
+  const byCode = new Map();
+  data.products.forEach(p => byCode.set(String(p[0]), p));  // [code, name, price, unit, group, rate, display_name, stock, img]
+  const missing = [...want.keys()].filter(c => !byCode.has(c));
+  if (missing.length) return { ok: false, code: 'unknown_items', missing: missing, error: 'สินค้าบางรายการไม่มีในร้านแล้ว' };
+
+  // 5. too many orders? (counted only for orders that will be saved)
+  if (!hit_('ord_u_' + who.uid, ORDER_LIMIT_PER_CUSTOMER, ORDER_LIMIT_SECONDS) ||
+      !hit_('ord_p_' + phone, ORDER_LIMIT_PER_CUSTOMER, ORDER_LIMIT_SECONDS) ||
+      !hit_('ord_all_' + Math.floor(Date.now() / 3600000), ORDER_LIMIT_PER_HOUR, 3600)) {
+    return bad('ส่งคำสั่งซื้อบ่อยเกินไป กรุณารอสักครู่แล้วลองอีกครั้ง', 'rate_limit');
+  }
+
+  // 6. price every line from the Sheet (same data and same maths as the app shows)
+  const items = [...want.entries()].map(([code, qty]) => {
+    const p = byCode.get(code), price = Number(p[2]) || 0, rate = Number(p[5]) || 0;
+    const amt = q => rate > 0 ? r2(rate * q * price) : r2(price * q);
+    return {
+      code: code, name: str(p[6] || p[1]).slice(0, 200), unit: str(p[3]).slice(0, 40), qty: qty,
+      price: price > 0 ? amt(1) : 0, amt: price > 0 ? amt(qty) : 0
+    };
+  });
+  const sub = r2(items.reduce((a, i) => a + i.amt, 0));
+  const ask = items.filter(i => !(i.price > 0)).length;
+
+  // 7. write the order + ring the shop, in one update
+  const now = { '.sv': 'timestamp' };
+  const order = {
+    uid: who.uid, name: name, phone: phone, ship: ship, items: items,
+    sub: sub, ask: ask, adjust: 0, total: sub, status: 'waiting', createdAt: now, updatedAt: now
+  };
+  if (note) order.chat = { [pushId_()]: { from: 'customer', text: note, at: now } };
+  const res = UrlFetchApp.fetch(FIREBASE_DB_URL + '/.json?access_token=' + ScriptApp.getOAuthToken(), {
+    method: 'patch', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ ['orders/' + id]: order, ['inbox/' + id]: { what: 'new', at: now } })
+  });
+  if (res.getResponseCode() !== 200) throw new Error('Firebase ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
+
+  const out = { id: id, sub: sub, ask: ask, total: sub };
+  if (ridKey) cache.put(ridKey, JSON.stringify(out), 600);
+  return Object.assign({ ok: true }, out);
+}
+
+/**
+ * The customer's Firebase ID token (anonymous login) → { uid }, or null if it is not valid.
+ * Firebase checks the token: we read the new (still empty) order with it, which the rules allow
+ * only for a real, unexpired login to THIS project. Then the uid can be read from the token.
+ */
+function checkCustomer_(token, id) {
+  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) || token.length > 4000) return null;
+  const r = UrlFetchApp.fetch(FIREBASE_DB_URL + '/orders/' + id + '.json?auth=' + encodeURIComponent(token), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  try {
+    let p = token.split('.')[1]; while (p.length % 4) p += '=';
+    const c = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(p)).getDataAsString('UTF-8'));
+    const uid = String(c.user_id || c.sub || '');
+    if (!uid || uid.length > 128 || !c.firebase || c.firebase.sign_in_provider !== 'anonymous') return null;
+    return { uid: uid };
+  } catch (e) { return null; }
+}
+
+/** Counts one use of `key`; false when it was already used `max` times in the last `seconds`. */
+function hit_(key, max, seconds) {
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get(key) || 0);
+  if (n >= max) return false;
+  cache.put(key, String(n + 1), seconds);
+  return true;
+}
+
+/** A Firebase-style key (like push().key): time-ordered, 20 characters. */
+function pushId_() {
+  const A = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+  let t = Date.now(), id = '';
+  for (let i = 0; i < 8; i++) { id = A.charAt(t % 64) + id; t = Math.floor(t / 64); }
+  for (let i = 0; i < 12; i++) id += A.charAt(Math.floor(Math.random() * 64));
+  return id;
+}
+
+/** Run once from the editor: asks for the Firebase permission and checks this script can write orders. */
+function testFirebase() {
+  const r = UrlFetchApp.fetch(FIREBASE_DB_URL + '/admins.json?shallow=true&access_token=' + ScriptApp.getOAuthToken(), { muteHttpExceptions: true });
+  if (r.getResponseCode() === 200) Logger.log('OK: this script can write orders to Firebase.');
+  else Logger.log('⚠ Firebase answered ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 300) +
+    '\nCheck: appsscript.json has the firebase.database scope, and this Google account is Owner/Editor of the Firebase project.');
 }
