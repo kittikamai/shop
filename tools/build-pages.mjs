@@ -12,6 +12,7 @@
  *   c/<group>.html    one page per group: what it is used for, every product with its price
  *   c/index.html      all groups by หมวด (Google starts here, and the app links to it)
  *   sitemap.xml       every page, for Google Search Console
+ *   robots.txt        tells Google where sitemap.xml is (and to skip admin.html)
  *   data.json         refreshed with today's data (the app's backup copy)
  *
  * Data comes from DATA_URL in config.js (the Apps Script, same as the app). If that fails, data.json is used.
@@ -251,8 +252,12 @@ ${[...cats].map(([c, gs]) => `<section class="card"><h2>${esc(c)}</h2><ul class=
 }));
 
 /* 5. sitemap */
-const urls = [SITE + '/', SITE + '/c/', ...groups.map(g => `${SITE}/c/${href(g.slug)}`), ...P.map(p => `${SITE}/p/${href(p.slug)}`)];
+const urls = [SITE + '/', SITE + '/home.html', SITE + '/c/', ...groups.map(g => `${SITE}/c/${href(g.slug)}`), ...P.map(p => `${SITE}/p/${href(p.slug)}`)];
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
   urls.map(u => `<url><loc>${esc(u)}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n') + '\n</urlset>\n');
+
+/* 6. robots.txt: search engines may read everything except the admin page, and find the sitemap here */
+fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /admin.html\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+if (!process.env.SITE_URL && !CFG.SITE_URL) console.warn('⚠ SITE_URL is not set: Google links point to ' + SITE + '. Set it in Cloudflare → Settings → Build → Build variables.');
 
 console.log(`Built ${P.length} product pages, ${groups.length} group pages, sitemap with ${urls.length} links (${live ? 'live data' : 'data.json'}, ${updTxt}) → _site/`);
