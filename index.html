@@ -329,7 +329,11 @@ body.cart-open .drawer{transform:none}
 .obox label{display:grid;gap:4px;font-size:13.5px}
 .obox input,.obox textarea{font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--bg);color:var(--ink);min-width:0;width:100%}
 .obox textarea{resize:vertical;min-height:64px}
-.obox input:focus,.obox textarea:focus{outline:none;border-color:var(--accent)}
+.obox input:focus,.obox textarea:focus,.obox select:focus{outline:none;border-color:var(--accent)}
+.obox select{font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--bg);color:var(--ink);min-width:0;width:100%}
+.obox select:invalid{color:var(--muted)}
+.obox select option,.obox select optgroup{color:var(--ink)}
+.obox .req{color:#d33}
 .obox .ship{display:flex;gap:8px;flex-wrap:wrap}
 .obox .ship label{display:flex;gap:6px;align-items:center;border:1.5px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer}
 .obox .ship label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
@@ -689,6 +693,7 @@ body:not(.shop) .shoponly{display:none!important}
     <div class="olist" id="odlist"></div>
     <label>ชื่อผู้สั่ง<input id="odname" autocomplete="name" maxlength="80" required></label>
     <label>เบอร์โทร<input id="odphone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required></label>
+    <label><span>จังหวัดที่มา <span class="req" aria-hidden="true">*</span></span><select id="odprov" required aria-required="true"></select></label>
     <div><div style="font-size:13.5px;margin-bottom:4px">วิธีรับสินค้า</div><div class="ship" id="odship"></div></div>
     <label id="odaddrw" hidden>ที่อยู่จัดส่ง<textarea id="odaddr" autocomplete="street-address" maxlength="280"></textarea></label>
     <label>ข้อความถึงร้าน (ถ้ามี)<textarea id="odnote" maxlength="1000" placeholder="เช่น ขอดูสีก่อน, ต้องการใช้วันเสาร์"></textarea></label>
@@ -1184,6 +1189,16 @@ const OCFG=Object.assign({PICKUP_TEXT:'รับที่ร้าน',DELIVERY:
 const CUST_LS='order-customer-v1';
 function orderItems(){ return Object.keys(cart).filter(c=>byCode.has(c)&&cart[c]>0).map(c=>{ const p=byCode.get(c), q=cart[c];
   return {code:String(p.code).slice(0,60), name:String(p.name).slice(0,200), unit:String(p.unit||'').slice(0,40), qty:q, price:p.price>0?amt(p,1):0, amt:p.price>0?amt(p,q):0}; }); }
+/* จังหวัดที่มา: grouped by first letter (หมวด). Required in the order form, checked again by the Apps Script. */
+const PROVINCES=[['ก','กรุงเทพมหานคร กระบี่ กาญจนบุรี กาฬสินธุ์ กำแพงเพชร'],['ข','ขอนแก่น'],['จ','จันทบุรี'],['ฉ','ฉะเชิงเทรา'],
+  ['ช','ชลบุรี ชัยนาท ชัยภูมิ ชุมพร เชียงราย เชียงใหม่'],['ตร','ตรัง ตราด'],['ต','ตาก'],
+  ['น','นครนายก นครปฐม นครพนม นครราชสีมา นครศรีธรรมราช นครสวรรค์ นนทบุรี นราธิวาส น่าน'],['บ','บึงกาฬ บุรีรัมย์'],
+  ['ป','ปทุมธานี ประจวบคีรีขันธ์ ปราจีนบุรี ปัตตานี'],['พ','พระนครศรีอยุธยา พะเยา พังงา พัทลุง พิจิตร พิษณุโลก เพชรบุรี เพชรบูรณ์ แพร่'],
+  ['ภ','ภูเก็ต'],['ม','มหาสารคาม มุกดาหาร แม่ฮ่องสอน'],['ย','ยโสธร ยะลา'],['ร','ร้อยเอ็ด ระนอง ระยอง ราชบุรี'],['ล','ลพบุรี ลำปาง ลำพูน เลย'],
+  ['ศ','ศรีสะเกษ'],['ส','สกลนคร สงขลา สตูล สมุทรปราการ สมุทรสงคราม สมุทรสาคร สระแก้ว สระบุรี สิงห์บุรี สุโขทัย สุพรรณบุรี สุราษฎร์ธานี สุรินทร์'],
+  ['ห','หนองคาย หนองบัวลำภู'],['อ','อ่างทอง อำนาจเจริญ อุดรธานี อุตรดิตถ์ อุทัยธานี อุบลราชธานี']].map(([h,l])=>[h,l.split(' ')]);
+$('#odprov').innerHTML='<option value="" disabled selected>— เลือกจังหวัด —</option>'+
+  PROVINCES.map(([h,l])=>`<optgroup label="หมวด ${h}">${l.map(p=>`<option>${p}</option>`).join('')}</optgroup>`).join('');
 let odRid=''; /* one random id per order form: sending again after a lost answer gives back the same order */
 function openOrder(){ const its=orderItems(); if(!its.length) return;
   odRid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
@@ -1192,7 +1207,7 @@ function openOrder(){ const its=orderItems(); if(!its.length) return;
   $('#odintro').textContent=OCFG.INTRO||''; $('#odintro').hidden=!OCFG.INTRO;
   $('#odlist').innerHTML=its.map(i=>`<div><span>${esc(i.name)} × ${fmt(i.qty)} ${esc(i.unit)}</span><b>${i.price>0?'฿'+fmt(i.amt):'สอบถามราคา'}</b></div>`).join('')+
     `<div style="border-top:1px solid var(--line);padding-top:4px;margin-top:2px"><span>รวม${ask?' (ยังไม่รวม '+ask+' รายการที่ร้านจะแจ้งราคา)':''}</span><b>฿${fmt(sub)}</b></div>`;
-  $('#odname').value=me.name||''; $('#odphone').value=me.phone||''; $('#odaddr').value=me.addr||''; $('#odnote').value=''; $('#oderr').textContent='';
+  $('#odname').value=me.name||''; $('#odphone').value=me.phone||''; $('#odaddr').value=me.addr||''; $('#odprov').value=me.prov||''; $('#odnote').value=''; $('#oderr').textContent='';
   const del=me.ship==='del'&&OCFG.DELIVERY;
   $('#odship').innerHTML=`<label><input type="radio" name="odship" value="pick"${del?'':' checked'}> ${esc(OCFG.PICKUP_TEXT)}</label>`+(OCFG.DELIVERY?`<label><input type="radio" name="odship" value="del"${del?' checked':''}> จัดส่ง</label>`:`<label class="off" aria-disabled="true" title="${esc(OCFG.DELIVERY_OFF_TEXT)}"><input type="radio" name="odship" value="del" disabled> จัดส่ง <small>(${esc(OCFG.DELIVERY_OFF_TEXT)})</small></label>`);
   $('#odaddrw').hidden=!del; openCart(false); $('#od').hidden=false; lOpen('order'); (me.name?$('#odnote'):$('#odname')).focus();
@@ -1200,19 +1215,21 @@ function openOrder(){ const its=orderItems(); if(!its.length) return;
 function closeOrder(){ $('#od').hidden=true; lClose('order'); }
 $('#odship').addEventListener('click',e=>{ if(e.target.closest('label.off')){ e.preventDefault(); toast('จัดส่ง'+OCFG.DELIVERY_OFF_TEXT+' กรุณาเลือก '+OCFG.PICKUP_TEXT); } });
 $('#odship').addEventListener('change',()=>{ const del=document.querySelector('[name=odship]:checked').value==='del'; $('#odaddrw').hidden=!del; if(del) $('#odaddr').focus(); });
-$('#odclose').onclick=closeOrder; $('#odbd').onclick=closeOrder; $('#odform').oninput=()=>{ $('#oderr').textContent=''; };
+$('#odclose').onclick=closeOrder; $('#odbd').onclick=closeOrder; $('#odform').oninput=$('#odform').onchange=()=>{ $('#oderr').textContent=''; };
 $('#odform').onsubmit=async e=>{ e.preventDefault(); const err=m=>{ $('#oderr').textContent=m; };
   const name=$('#odname').value.trim(), phone=$('#odphone').value.replace(/[^\d+]/g,''), del=document.querySelector('[name=odship]:checked').value==='del', addr=$('#odaddr').value.trim();
   if(!name) return err('กรุณาใส่ชื่อผู้สั่ง'), $('#odname').focus();
   if(phone.length<9||phone.length>20) return err('กรุณาใส่เบอร์โทรให้ถูกต้อง'), $('#odphone').focus();
+  const prov=$('#odprov').value;
+  if(!prov) return err('กรุณาเลือกจังหวัดที่มา'), $('#odprov').focus();
   if(del&&addr.length<10) return err('กรุณาใส่ที่อยู่จัดส่ง'), $('#odaddr').focus();
   const items=orderItems(); if(!items.length) return err('ตะกร้าว่าง');
-  try{ localStorage.setItem(CUST_LS,JSON.stringify({name,phone,addr,ship:del?'del':'pick'})); }catch(e){}
+  try{ localStorage.setItem(CUST_LS,JSON.stringify({name,phone,prov,addr,ship:del?'del':'pick'})); }catch(e){}
   const btn=$('#odsend'); btn.disabled=true; btn.textContent='กำลังส่ง…'; err('');
   try{
     const fb=await import('./fb.js');
     /* only {code, qty} leave this browser: the Apps Script prices the order from the Sheet (fb.js → createOrder) */
-    const o=await fb.createOrder({name, phone, ship:del?'จัดส่ง: '+addr:OCFG.PICKUP_TEXT, items:items.map(i=>({code:i.code,qty:i.qty})), note:$('#odnote').value, rid:odRid});
+    const o=await fb.createOrder({name, phone, prov, ship:del?'จัดส่ง: '+addr:OCFG.PICKUP_TEXT, items:items.map(i=>({code:i.code,qty:i.qty})), note:$('#odnote').value, rid:odRid});
     const list=[{id:o.id, at:Date.now(), total:o.total}].concat(myOrders().filter(x=>x.id!==o.id)).slice(0,30);
     try{ localStorage.setItem(MYORD_LS,JSON.stringify(list)); }catch(e){}
     emptyCart(); renderCart(); renderStrip(); location.href='order.html?id='+encodeURIComponent(o.id);

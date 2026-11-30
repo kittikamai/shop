@@ -325,7 +325,7 @@ function testImages() {
 }
 
 /* ------------------------------------------------------------------------
- * Online orders (สั่งซื้อออนไลน์): the app POSTs only { type:'order', token, rid, name, phone, ship, note,
+ * Online orders (สั่งซื้อออนไลน์): the app POSTs only { type:'order', token, rid, name, phone, prov, ship, note,
  * items:[{code, qty}] }. Prices, names, units and totals come from the Sheet here, so a customer cannot
  * change them. The order is then written to Firebase with YOUR Google login (customers can no longer
  * create orders themselves: see firebase/database.rules.json).
@@ -345,6 +345,13 @@ const ORDER_MAX_QTY = 100000;       // per line (same limit as the Firebase rule
 const ORDER_LIMIT_PER_CUSTOMER = 5; // orders per customer (and per phone number) …
 const ORDER_LIMIT_SECONDS = 600;    // … in 10 minutes
 const ORDER_LIMIT_PER_HOUR = 100;   // all customers together, per hour (stops floods)
+// จังหวัดที่มา: the customer must pick one of these (same list as the order form in index.html)
+const PROVINCES = ('กรุงเทพมหานคร กระบี่ กาญจนบุรี กาฬสินธุ์ กำแพงเพชร ขอนแก่น จันทบุรี ฉะเชิงเทรา ชลบุรี ชัยนาท ชัยภูมิ ชุมพร ' +
+  'เชียงราย เชียงใหม่ ตรัง ตราด ตาก นครนายก นครปฐม นครพนม นครราชสีมา นครศรีธรรมราช นครสวรรค์ นนทบุรี นราธิวาส น่าน ' +
+  'บึงกาฬ บุรีรัมย์ ปทุมธานี ประจวบคีรีขันธ์ ปราจีนบุรี ปัตตานี พระนครศรีอยุธยา พะเยา พังงา พัทลุง พิจิตร พิษณุโลก เพชรบุรี ' +
+  'เพชรบูรณ์ แพร่ ภูเก็ต มหาสารคาม มุกดาหาร แม่ฮ่องสอน ยโสธร ยะลา ร้อยเอ็ด ระนอง ระยอง ราชบุรี ลพบุรี ลำปาง ลำพูน เลย ' +
+  'ศรีสะเกษ สกลนคร สงขลา สตูล สมุทรปราการ สมุทรสงคราม สมุทรสาคร สระแก้ว สระบุรี สิงห์บุรี สุโขทัย สุพรรณบุรี สุราษฎร์ธานี ' +
+  'สุรินทร์ หนองคาย หนองบัวลำภู อ่างทอง อำนาจเจริญ อุดรธานี อุตรดิตถ์ อุทัยธานี อุบลราชธานี').split(' ');
 
 function createOrder_(b) {
   const r2 = n => Math.round(n * 100) / 100;
@@ -354,10 +361,12 @@ function createOrder_(b) {
   // 1. check what the customer typed (the Firebase rules do not run for this script's writes)
   const name = str(b.name).slice(0, 80);
   const phone = str(b.phone).replace(/[^\d+]/g, '');
+  const prov = str(b.prov);
   const ship = str(b.ship).slice(0, 300);
   const note = str(b.note).slice(0, 1000);
   if (!name) return bad('กรุณาใส่ชื่อผู้สั่ง');
   if (phone.length < 9 || phone.length > 20) return bad('กรุณาใส่เบอร์โทรให้ถูกต้อง');
+  if (PROVINCES.indexOf(prov) < 0) return bad('กรุณาเลือกจังหวัดที่มา');
   if (!Array.isArray(b.items) || !b.items.length) return bad('ตะกร้าว่าง');
   if (b.items.length > ORDER_MAX_ITEMS) return bad('สินค้าในตะกร้ามากเกินไป (สูงสุด ' + ORDER_MAX_ITEMS + ' รายการ)');
   const want = new Map();                       // code → qty (the same code twice is added up)
@@ -409,7 +418,7 @@ function createOrder_(b) {
   // 7. write the order + ring the shop, in one update
   const now = { '.sv': 'timestamp' };
   const order = {
-    uid: who.uid, name: name, phone: phone, ship: ship, items: items,
+    uid: who.uid, name: name, phone: phone, prov: prov, ship: ship, items: items,
     sub: sub, ask: ask, adjust: 0, total: sub, status: 'waiting', createdAt: now, updatedAt: now
   };
   if (note) order.chat = { [pushId_()]: { from: 'customer', text: note, at: now } };

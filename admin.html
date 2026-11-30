@@ -149,7 +149,7 @@ function renderList() {
   $('#filters').innerHTML = FILTERS.map(([k, t]) => { const n = ORDERS.filter(o => inFilter(o, k)).length; return `<button data-f="${k}" aria-pressed="${k === filter}">${t}${k !== 'all' && n ? ' ' + n : ''}</button>`; }).join('');
   const a = ORDERS.filter(o => inFilter(o, filter));
   $('#orders').innerHTML = a.length ? a.map(o => `<button class="ord" data-id="${esc(o.id)}" aria-current="${o.id === sel}">
-      <div><div class="nm">${INBOX[o.id] ? '<span class="dot" title="ยังไม่ได้ดู"></span>' : ''}${esc(o.name)}</div><div class="meta">${shortNo(o.id)} · ${when(o.createdAt)}${INBOX[o.id] ? ' · <b>' + esc(WHAT[INBOX[o.id].what] || '') + '</b>' : ''}</div></div>
+      <div><div class="nm">${INBOX[o.id] ? '<span class="dot" title="ยังไม่ได้ดู"></span>' : ''}${esc(o.name)}</div><div class="meta">${shortNo(o.id)}${o.prov ? ' · ' + esc(o.prov) : ''} · ${when(o.createdAt)}${INBOX[o.id] ? ' · <b>' + esc(WHAT[INBOX[o.id].what] || '') + '</b>' : ''}</div></div>
       <div class="r"><span class="chip st-${esc(o.status)}">${esc(ST[o.status] || o.status)}</span><span class="meta mono">฿${fmt(o.total)}</span></div></button>`).join('')
     : '<p class="empty">ไม่มีคำสั่งซื้อในหมวดนี้</p>';
 }
@@ -176,7 +176,7 @@ function renderDetail() {
   if (!o) { $('#dmain').innerHTML = '<p class="empty">คำสั่งซื้อนี้ถูกลบแล้ว</p>'; return; }
   $('#title').textContent = 'คำสั่งซื้อ ' + shortNo(o.id);
   $('#dhead').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>${esc(o.name)}</h2><span class="chip st-${esc(o.status)}">${esc(ST[o.status] || o.status)}</span></div>
-    <div class="sm"><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · ${esc(o.ship || '')}<br><span class="muted">${shortNo(o.id)} · สั่งเมื่อ ${when(o.createdAt)} · อัปเดต ${when(o.updatedAt)}</span></div>
+    <div class="sm"><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.prov ? ' · จ.' + esc(o.prov) : ''} · ${esc(o.ship || '')}<br><span class="muted">${shortNo(o.id)} · สั่งเมื่อ ${when(o.createdAt)} · อัปเดต ${when(o.updatedAt)}</span></div>
     <div class="row sm"><a href="order.html?id=${encodeURIComponent(o.id)}" target="_blank" rel="noopener">ดูหน้าที่ลูกค้าเห็น</a></div></div>`;
   $('#dslip').innerHTML = (o.status === 'paid' || o.status === 'done') ? `<div class="card"><h2>สลิปการโอน</h2><div id="slipbox"><button class="btn ghost" id="loadslip">ดูสลิป</button></div></div>` : '';
   if ($('#loadslip')) $('#loadslip').onclick = async () => { $('#slipbox').innerHTML = '<div class="spin"></div>'; try { const s = await fb.getSlip(o.id); $('#slipbox').innerHTML = s ? `<a href="${s}" download="สลิป-${shortNo(o.id)}.jpg"><img class="slipimg" src="${s}" alt="สลิป"></a><div class="sm muted">แตะรูปเพื่อบันทึก</div>` : '<p class="empty">ไม่มีสลิป</p>'; } catch (x) { $('#slipbox').textContent = 'โหลดสลิปไม่ได้'; } };

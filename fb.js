@@ -2,7 +2,7 @@
 // Settings come from config.js → APP_CONFIG.FIREBASE. See README → "สั่งซื้อออนไลน์ (Firebase)".
 //
 // Data in the Realtime Database:
-//   orders/<id>  { uid, name, phone, ship, items[], sub, ask, adjust, total, status, createdAt, updatedAt, chat{} }
+//   orders/<id>  { uid, name, phone, prov, ship, items[], sub, ask, adjust, total, status, createdAt, updatedAt, chat{} }
 //   slips/<id>   "data:image/jpeg;base64,..."   payment slip (kept apart so the ESP32 never downloads pictures)
 //   inbox/<id>   { what, at }   something the shop has not looked at yet → the ESP32 beeps while this is not empty
 //   admins/<uid> true           accounts allowed to see and change every order (your phone, the ESP32)
@@ -34,7 +34,7 @@ export async function customer() {
 }
 
 /**
- * o: { name, phone, ship, note, rid, items:[{code, qty}] } → { id, sub, ask, total }
+ * o: { name, phone, prov, ship, note, rid, items:[{code, qty}] } → { id, sub, ask, total }
  * Sent to the Apps Script (apps-script/Code.gs → createOrder_), which looks up every price in the Sheet,
  * works out the total and saves the order. The browser never sends prices: customers cannot change them.
  * rid: a random id for this one order, so sending it again after a lost answer does not make a second order.
@@ -49,7 +49,7 @@ export async function createOrder(o) {
   try {
     /* text/plain avoids the CORS preflight that Apps Script can't answer */
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({
-      type: 'order', token, rid: o.rid || '', name: o.name, phone: o.phone, ship: o.ship || '', note: o.note || '',
+      type: 'order', token, rid: o.rid || '', name: o.name, phone: o.phone, prov: o.prov || '', ship: o.ship || '', note: o.note || '',
       items: o.items.map(i => ({ code: i.code, qty: i.qty }))
     }) });
     d = await r.json();
