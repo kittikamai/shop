@@ -434,21 +434,24 @@ function createOrder_(b) {
 }
 
 /**
- * The customer's Firebase ID token (anonymous login) → { uid }, or null if it is not valid.
+ * The customer's Firebase ID token → { uid }, or null if it is not valid.
  * Firebase checks the token: we read the new (still empty) order with it, which the rules allow
  * only for a real, unexpired login to THIS project. Then the uid can be read from the token.
+ * Customers use the anonymous login; on a device where the shop is logged in to admin.html the
+ * same browser login (email) is used, and that is accepted too.
+ * Why a check failed is written to Executions (console.log), to help find setup problems.
  */
 function checkCustomer_(token, id) {
-  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) || token.length > 4000) return null;
+  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) || token.length > 4000) { console.log('login: no token / bad format'); return null; }
   const r = UrlFetchApp.fetch(FIREBASE_DB_URL + '/orders/' + id + '.json?auth=' + encodeURIComponent(token), { muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) return null;
+  if (r.getResponseCode() !== 200) { console.log('login: Firebase answered ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200)); return null; }
   try {
     let p = token.split('.')[1]; while (p.length % 4) p += '=';
     const c = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(p)).getDataAsString('UTF-8'));
     const uid = String(c.user_id || c.sub || '');
-    if (!uid || uid.length > 128 || !c.firebase || c.firebase.sign_in_provider !== 'anonymous') return null;
+    if (!uid || uid.length > 128) { console.log('login: no uid in token'); return null; }
     return { uid: uid };
-  } catch (e) { return null; }
+  } catch (e) { console.log('login: cannot read token: ' + e); return null; }
 }
 
 /** Counts one use of `key`; false when it was already used `max` times in the last `seconds`. */
