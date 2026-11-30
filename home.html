@@ -87,8 +87,9 @@ footer .flogo{height:54px;width:auto;vertical-align:middle;margin-right:14px}
 .hero .wrap{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:center;max-width:1360px}
 .since{display:inline-flex;align-items:center;gap:12px;font:600 17px/1 var(--f-body);letter-spacing:.04em;color:#ffcf9e}
 .since::before{content:"";width:44px;height:2px;background:var(--accent-hi)}
-.hero h1{font-size:clamp(52px,6.4vw,96px);line-height:1.05;margin:22px 0 18px;font-weight:700;letter-spacing:-.02em;max-width:12ch}
-.hero h1 em{font:italic 500 .5em/1 var(--f-serif);color:#ffcf9e;display:block;margin-bottom:12px;letter-spacing:0}
+.hero h1{font-size:clamp(52px,6.4vw,96px);line-height:1.05;margin:22px 0 18px;font-weight:700;letter-spacing:-.02em}
+.hero h1 .tagline{display:block;font:500 clamp(20px,.4em,34px)/1.45 var(--f-body);color:rgba(255,255,255,.92);letter-spacing:0;margin-bottom:14px;max-width:24em;text-shadow:0 2px 14px rgba(0,0,0,.35)}
+.hero h1 .tagline b{font-weight:700;color:#ffcf9e;white-space:nowrap;background:linear-gradient(transparent 72%,rgba(255,207,158,.28) 72%)}
 .hero p.lead{font-size:21px;max-width:34em;color:rgba(255,255,255,.86);margin:0 0 34px}
 .hero-pickup{margin:14px 0 0;font-size:14px;color:rgba(255,255,255,.75)}
 .hero .ctas{display:flex;gap:14px;flex-wrap:wrap}
@@ -314,7 +315,7 @@ footer a{text-decoration:none;color:#fff}
   </div>
   <div class="wrap">
     <span class="since reveal-h d1">ตั้งแต่ พ.ศ. 2537</span>
-    <h1 class="reveal-h d2"><em>ร้านขายไม้ ที่ดี และถูกสุด ใน สมุทรสงคราม</em>กิตติค้าไม้</h1>
+    <h1 class="reveal-h d2"><span class="tagline">ร้านขายไม้ที่ดีและถูกสุดใน <b>สมุทรสงคราม</b></span>กิตติค้าไม้</h1>
     <p class="lead reveal-h d3">ไม้แปรรูปนำเข้าหลากหลายชนิด วัสดุก่อสร้างครบครัน พร้อมทีมช่างไม้ฝีมือดี และคำปรึกษาทุกเรื่องการสร้างบ้าน</p>
     <div class="ctas reveal-h d4">
       <a class="btn primary" href="index.html">
