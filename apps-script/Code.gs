@@ -30,6 +30,7 @@ const GROUP_SHEET = 'กลุ่ม';
 const CHUNK = 30000;                // CacheService allows max 100 KB per value
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.status) return statusResponse_(e);  // Luckfox board status (Status.gs)
   let body;
   try {
     // ?v=1 → only the version of the data ({"ver":"..."}, a few bytes). The app asks this every minute
@@ -274,6 +275,7 @@ function doPost(e) {
     const b = JSON.parse(e.postData.contents);
     out = (b && b.type === 'order') ? createOrder_(b)
         : (b && b.type === 'stock_sync') ? syncStock_(b)     // from the Luckfox: DBF → sheet (Sync.gs)
+        : (b && b.type === 'heartbeat') ? heartbeat_(b)      // from the Luckfox: "I'm alive" (Status.gs)
         : saveSale_(b);
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
