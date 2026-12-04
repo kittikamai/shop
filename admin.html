@@ -35,6 +35,11 @@
 .ed.add input{text-align:left;font-family:var(--f-body)}
 .adj{display:flex;gap:8px;align-items:center;font-size:13.5px}
 .adj input{width:120px;font-family:var(--f-mono);text-align:right}
+.board{display:inline-flex;align-items:center;gap:6px;color:var(--muted)!important}
+.board .bd{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:0 0 9px}
+.board.on .bd{background:var(--good)}.board.warn .bd{background:var(--warn)}.board.off .bd{background:var(--bad)}
+.board.warn{color:var(--warn)!important}.board.off{color:var(--bad)!important}
+@media (max-width:520px){.board .bt{display:none}}
 .inbox{background:color-mix(in srgb,var(--accent) 12%,var(--surface));border:1px solid var(--accent);border-radius:10px;padding:8px 12px;font-size:13.5px}
 .slipimg{max-width:100%;border-radius:10px;border:1px solid var(--line)}
 .login{max-width:380px;margin:40px auto;padding:0 14px}
@@ -56,6 +61,7 @@
   <img class="mark" src="assets/logo-mark.svg" alt="">
   <button class="lnk back" id="back">← รายการ</button>
   <h1 id="title">คำสั่งซื้อออนไลน์</h1>
+  <a class="lnk board" id="board" hidden target="_blank" rel="noopener"><span class="bd"></span><span class="bt" id="boardt">บอร์ด</span></a>
   <button class="lnk" id="sound" hidden>เปิดเสียงแจ้งเตือน</button>
   <button class="lnk" id="logout" hidden>ออกจากระบบ</button>
 </div>
@@ -117,8 +123,43 @@ fb.ready && fb.onAdmin(u => {
 });
 
 function start() {
-  offs.push(fb.watchOrders(a => { ORDERS = a; renderList(); renderDetail(); }, e => toast('โหลดคำสั่งซื้อไม่ได้: ' + e.code)));
+  // admin.html?id=… (the link in an alert email) opens that order once the list has loaded
+  let want = new URLSearchParams(location.search).get('id');
+  offs.push(fb.watchOrders(a => {
+    ORDERS = a; renderList(); renderDetail();
+    if (want && ORDERS.some(o => o.id === want)) { filter = 'all'; open(want); renderList(); want = null; history.replaceState(null, '', location.pathname); }
+  }, e => toast('โหลดคำสั่งซื้อไม่ได้: ' + e.code)));
+  boardCheck(); const t1 = setInterval(boardCheck, 60000), t2 = setInterval(boardDraw, 20000);
+  offs.push(() => { clearInterval(t1); clearInterval(t2); BOARD = null; boardDraw(); });
   offs.push(fb.watchInbox(x => { alertNew(x); INBOX = x; renderList(); if (sel && INBOX[sel] && !document.hidden) fb.clearInbox(sel).catch(() => {}); }));
+}
+
+/* ---------- Luckfox board (the box that copies stock from the XP PC): online? ---------- */
+// Reads the Apps Script's ?status=json (Status.gs). Green = sent a message in the last 12 minutes,
+// orange = online but something is wrong (XP PC not reachable, sync error), red = silent. Click = details.
+const STATUS_URL = (window.APP_CONFIG || {}).DATA_URL || '';
+let BOARD = null;
+async function boardCheck() {
+  if (!STATUS_URL) return;
+  try { const r = await fetch(STATUS_URL + '?status=json', { cache: 'no-store' }); BOARD = await r.json(); } catch (e) { /* keep the last answer */ }
+  boardDraw();
+}
+function boardDraw() {
+  const el = $('#board'), B = BOARD;
+  if (!B || !B.received) { el.hidden = true; return; }
+  el.hidden = false;
+  const m = Math.floor((Date.now() - B.received) / 60000), on = m < (B.online_minutes || 12);
+  const prob = on && (B.server_ok === false || B.sync_running === false || /ERROR|cannot|wrong/i.test(B.sync_last || ''));
+  el.className = 'lnk board ' + (on ? (prob ? 'warn' : 'on') : 'off');
+  $('#boardt').textContent = on ? (prob ? 'บอร์ดมีปัญหา' : 'บอร์ดออนไลน์') : 'บอร์ดออฟไลน์';
+  el.href = STATUS_URL + '?status=1';
+  el.title = [
+    'ล่าสุด ' + (m < 1 ? 'เมื่อสักครู่' : m + ' นาทีที่แล้ว'),
+    B.wifi_ssid ? 'WiFi: ' + B.wifi_ssid + (B.wifi_signal ? ' (' + B.wifi_signal + ' dBm)' : '') : 'WiFi: ไม่ได้เชื่อมต่อ',
+    B.server ? 'เครื่อง XP: ' + (B.server_ok ? 'เชื่อมต่อได้' : 'เชื่อมต่อไม่ได้') : '',
+    B.sync_last ? 'ซิงก์ล่าสุด: ' + B.sync_last : '',
+    'กดเพื่อดูรายละเอียด'
+  ].filter(Boolean).join('\n');
 }
 
 /* ---------- alerts ---------- */
