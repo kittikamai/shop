@@ -175,15 +175,25 @@ function setupTrigger() {
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   if (!id) throw new Error('SHEET_ID is not set in Script properties');
   ScriptApp.getProjectTriggers()
-    .filter(t => t.getHandlerFunction() === 'onSheetChange')
+    .filter(t => ['onSheetChange', 'onSheetEdit'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
+  // onEdit: typing / pasting, and it says WHICH cells changed → only those rows are checked (Sync.gs: onSheetEdit)
+  ScriptApp.newTrigger('onSheetEdit').forSpreadsheet(id).onEdit().create();
+  // onChange: rows/columns inserted or deleted, sheets added/removed (no cell range is given for these)
   ScriptApp.newTrigger('onSheetChange').forSpreadsheet(id).onChange().create();
   clearCache();
   Logger.log('OK: sheet changes now update the app within about a minute.');
 }
 
-/** Called by the trigger from setupTrigger on every change in the sheet. */
+/**
+ * Called by the onChange trigger. Typing/pasting (changeType EDIT) is handled by onSheetEdit, which knows the
+ * edited cells; formatting (FORMAT) changes nothing customers see. Everything else (rows deleted, a sheet
+ * added, …) only clears the cache: no sheet is read here. The status rule for every row still runs at each
+ * Luckfox sync, and you can run refreshStatus from the editor at any time.
+ */
 function onSheetChange(e) {
+  const type = e && e.changeType;
+  if (type === 'EDIT' || type === 'FORMAT') return;
   clearCache();
   try { requestRebuild_(); } catch (err) { console.log('product pages: ' + err); }
 }
@@ -262,7 +272,9 @@ function doPost(e) {
   let out;
   try {
     const b = JSON.parse(e.postData.contents);
-    out = (b && b.type === 'order') ? createOrder_(b) : saveSale_(b);
+    out = (b && b.type === 'order') ? createOrder_(b)
+        : (b && b.type === 'stock_sync') ? syncStock_(b)     // from the Luckfox: DBF → sheet (Sync.gs)
+        : saveSale_(b);
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
   }
