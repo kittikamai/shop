@@ -100,7 +100,8 @@ function page({ title, desc, canonical, image, body, jsonld = [] }) {
 <header><a class="brand" href="${SITE}/">${esc(SHOP.NAME)} <b>ค้นหาสินค้า</b></a><a href="${SITE}/c/">สินค้าทั้งหมด</a></header>
 <main class="wrap">${body}</main>
 <footer>${esc(SHOP.NAME)}${SHOP.ADDRESS ? ' · ' + esc(SHOP.ADDRESS) : ''}${SHOP.PHONE ? ' · โทร ' + esc(SHOP.PHONE) : ''}<br>
-ราคาและสต๊อกอาจเปลี่ยนแปลง ร้านจะยืนยันยอดก่อนชำระเงิน</footer></body></html>`;
+ราคาและสต๊อกอาจเปลี่ยนแปลง ร้านจะยืนยันยอดก่อนชำระเงิน</footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "2a9e26875cff496da4031793839cb2cb"}'></script><!-- End Cloudflare Web Analytics --></body></html>`;
 }
 
 /* ---------- build ---------- */
