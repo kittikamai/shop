@@ -96,6 +96,7 @@ function page({ title, desc, canonical, image, body, jsonld = [] }) {
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(canonical)}"><meta property="og:site_name" content="${esc(SHOP.NAME)}">${image ? `<meta property="og:image" content="${esc(image)}">` : ''}
+<link rel="icon" href="${SITE}/favicon.ico" sizes="48x48"><link rel="icon" href="${SITE}/assets/kittiwood-192.png" sizes="192x192"><link rel="apple-touch-icon" href="${SITE}/assets/kittiwood-180.png">
 <link rel="stylesheet" href="${SITE}/pages.css">${jsonld.map(ld).join('')}</head><body>
 <header><a class="brand" href="${SITE}/">${esc(SHOP.NAME)} <b>ค้นหาสินค้า</b></a><a href="${SITE}/c/">สินค้าทั้งหมด</a></header>
 <main class="wrap">${body}</main>
