@@ -276,6 +276,7 @@ function doPost(e) {
     out = (b && b.type === 'order') ? createOrder_(b)
         : (b && b.type === 'stock_sync') ? syncStock_(b)     // from the Luckfox: DBF → sheet (Sync.gs)
         : (b && b.type === 'heartbeat') ? heartbeat_(b)      // from the Luckfox: "I'm alive" (Status.gs)
+        : (b && b.type === 'photo') ? savePhoto_(b)          // from photos.html: product photo → Drive + sheet (Photos.gs)
         : saveSale_(b);
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
